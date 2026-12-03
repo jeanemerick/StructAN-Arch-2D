@@ -119,6 +119,8 @@ await page.click('[data-testid=tab-model]');
 
 // rótulas nas pontas dos tirantes do pórtico: pilar central contínuo, uma rótula por tirante
 await openExample('portico-duas-aguas-tirantes');
+// recalque de 1 cm no apoio esquerdo: seta com o valor na aba Modelo
+check((await count('[data-testid=settlement]')) === 1 && /10 mm/.test(await page.textContent('[data-testid=settlement]')), 'recalque desenhado com seta e valor (10 mm)');
 check((await count('[data-node-kind=rotula]')) === 0 && (await count('[data-hinge=extremidade]')) === 4, 'pórtico: uma rótula na ponta de cada tirante (4) e nenhuma rótula de nó');
 check((await count('[data-node-kind=no]')) === 7, 'pórtico: nós sem rótula (inclusive as bases engastadas) como bolinha cheia');
 // rótula atribuída pelo nó no painel: o nó do meio do pilar central vira rótula única

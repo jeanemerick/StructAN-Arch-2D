@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Support } from '../model/types';
 import type { Pt } from './geometry';
+import { formatQuantity } from './format';
 
 /** Seta de (x1, y1) até a ponta (x2, y2), em pixels. */
 export function Arrow({
@@ -131,7 +132,7 @@ function Spring({ from, dir, color }: { from: Pt; dir: Pt; color: string }) {
   const end = { x: from.x + dir.x * L, y: from.y + dir.y * L };
   pts.push(`${end.x},${end.y}`);
   return (
-    <g>
+    <g data-symbol="mola">
       <polyline points={pts.join(' ')} fill="none" stroke={color} strokeWidth={1.4} />
       <line x1={end.x - px * 9} y1={end.y - py * 9} x2={end.x + px * 9} y2={end.y + py * 9} stroke={color} strokeWidth={1.6} />
       <Hatch x1={end.x - px * 9} y1={end.y - py * 9} x2={end.x + px * 9} y2={end.y + py * 9} dx={dir.x * 5 - px * 4} dy={dir.y * 5 - py * 4} color={color} />
@@ -139,28 +140,89 @@ function Spring({ from, dir, color }: { from: Pt; dir: Pt; color: string }) {
   );
 }
 
-/** Símbolo de apoio na posição p (pixels). */
-export function SupportGlyph({ p, s, color = 'var(--member)' }: { p: Pt; s: Support; color?: string }) {
+/**
+ * Mola à rotação: espiral ligada ao nó, com a ponta externa presa ao terreno (traço com hachura),
+ * desenhada na direção `dir`, fora das barras.
+ */
+export function SpiralSpring({ from, dir, color }: { from: Pt; dir: Pt; color: string }) {
+  const c = { x: from.x + dir.x * 14, y: from.y + dir.y * 14 };
+  const turns = 2.25;
+  const r0 = 1.2;
+  const r1 = 7.5;
+  const end = Math.atan2(dir.y, dir.x);
+  const start = end - turns * 2 * Math.PI;
+  const pts: string[] = [];
+  const N = 90;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const a = start + (end - start) * t;
+    const r = r0 + (r1 - r0) * t;
+    pts.push(`${c.x + r * Math.cos(a)},${c.y + r * Math.sin(a)}`);
+  }
+  const tip = { x: c.x + dir.x * r1, y: c.y + dir.y * r1 };
+  const g = { x: c.x + dir.x * 15, y: c.y + dir.y * 15 };
+  const px = -dir.y;
+  const py = dir.x;
+  return (
+    <g data-symbol="mola-rotacao">
+      <line x1={from.x} y1={from.y} x2={c.x} y2={c.y} stroke={color} strokeWidth={1.4} />
+      <polyline points={pts.join(' ')} fill="none" stroke={color} strokeWidth={1.4} />
+      <line x1={tip.x} y1={tip.y} x2={g.x} y2={g.y} stroke={color} strokeWidth={1.4} />
+      <line x1={g.x - px * 7} y1={g.y - py * 7} x2={g.x + px * 7} y2={g.y + py * 7} stroke={color} strokeWidth={1.6} />
+      <Hatch x1={g.x - px * 7} y1={g.y - py * 7} x2={g.x + px * 7} y2={g.y + py * 7} dx={dir.x * 5 - px * 4} dy={dir.y * 5 - py * 4} color={color} />
+    </g>
+  );
+}
+
+/** Direções de desenho dos símbolos de um nó (ver supportLayout.ts). */
+export interface GlyphLayout {
+  vertical: Pt;
+  horizontal: Pt;
+  fixed: Pt;
+  spiral: Pt;
+  verticalShift?: Pt | null;
+  horizontalShift?: Pt | null;
+}
+
+const DEFAULT_LAYOUT: GlyphLayout = { vertical: { x: 0, y: 1 }, horizontal: { x: -1, y: 0 }, fixed: { x: 0, y: 1 }, spiral: { x: Math.SQRT1_2, y: -Math.SQRT1_2 } };
+
+/** Ângulo (graus, horário na tela) que leva a direção descendente da tela até d. */
+const rot = (d: Pt) => (Math.atan2(-d.x, d.y) * 180) / Math.PI;
+
+/**
+ * Símbolo de apoio na posição p (pixels), sempre fora das barras: apoios de 1º e 2º gênero com o
+ * triângulo do lado livre, engaste com a parede oposta às barras, molas (com o valor da rigidez)
+ * para fora das barras e mola à rotação em espiral.
+ */
+export function SupportGlyph({ p, s, color = 'var(--member)', layout = DEFAULT_LAYOUT, showValues = true }: { p: Pt; s: Support; color?: string; layout?: GlyphLayout; showValues?: boolean }) {
   const { x, y } = p;
   const parts: ReactNode[] = [];
-  const tri = (dir: 'down' | 'left', rollers: boolean) => {
-    if (dir === 'down') {
-      parts.push(<polygon key="t" points={`${x},${y + 3} ${x - 10},${y + 19} ${x + 10},${y + 19}`} fill="var(--glyph-fill)" stroke={color} strokeWidth={1.5} />);
-      const base = rollers ? y + 24 : y + 19;
-      if (rollers) parts.push(<line key="r" x1={x - 13} y1={y + 22} x2={x + 13} y2={y + 22} stroke={color} strokeWidth={1.5} />);
-      parts.push(<line key="b" x1={x - 14} y1={base} x2={x + 14} y2={base} stroke={color} strokeWidth={1.5} />);
-      parts.push(<Hatch key="h" x1={x - 14} y1={base} x2={x + 14} y2={base} dx={-5} dy={6} color={color} />);
-    } else {
-      parts.push(<polygon key="t" points={`${x - 3},${y} ${x - 19},${y - 10} ${x - 19},${y + 10}`} fill="var(--glyph-fill)" stroke={color} strokeWidth={1.5} />);
-      const base = rollers ? x - 24 : x - 19;
-      if (rollers) parts.push(<line key="r" x1={x - 22} y1={y - 13} x2={x - 22} y2={y + 13} stroke={color} strokeWidth={1.5} />);
-      parts.push(<line key="b" x1={base} y1={y - 14} x2={base} y2={y + 14} stroke={color} strokeWidth={1.5} />);
-      parts.push(<Hatch key="h" x1={base} y1={y - 14} x2={base} y2={y + 14} dx={-6} dy={5} color={color} />);
-    }
+  /** Triângulo (com roletes no 1º gênero) desenhado na direção descendente da tela e girado para a direção d. */
+  const tri = (key: string, d: Pt, rollers: boolean) => {
+    const base = rollers ? y + 24 : y + 19;
+    parts.push(
+      <g key={key} transform={`rotate(${rot(d)} ${x} ${y})`} data-symbol={rollers ? 'apoio-1' : 'apoio-2'}>
+        <polygon points={`${x},${y + 3} ${x - 10},${y + 19} ${x + 10},${y + 19}`} fill="var(--glyph-fill)" stroke={color} strokeWidth={1.5} />
+        {rollers && <line x1={x - 13} y1={y + 22} x2={x + 13} y2={y + 22} stroke={color} strokeWidth={1.5} />}
+        <line x1={x - 14} y1={base} x2={x + 14} y2={base} stroke={color} strokeWidth={1.5} />
+        <Hatch x1={x - 14} y1={base} x2={x + 14} y2={base} dx={-5} dy={6} color={color} />
+      </g>,
+    );
   };
+  const label = (key: string, at: Pt, text: string, anchor: 'start' | 'end' | 'middle' = 'start') =>
+    showValues &&
+    parts.push(
+      <Label key={key} x={at.x} y={at.y} color="var(--muted)" anchor={anchor} size={10.5} halo>
+        {text}
+      </Label>,
+    );
   if (s.rx && s.ry && s.rz) {
-    parts.push(<line key="f" x1={x - 16} y1={y} x2={x + 16} y2={y} stroke={color} strokeWidth={2.4} />);
-    parts.push(<Hatch key="fh" x1={x - 16} y1={y} x2={x + 16} y2={y} dx={-6} dy={8} color={color} />);
+    parts.push(
+      <g key="f" transform={`rotate(${rot(layout.fixed)} ${x} ${y})`} data-symbol="engaste">
+        <line x1={x - 16} y1={y} x2={x + 16} y2={y} stroke={color} strokeWidth={2.4} />
+        <Hatch x1={x - 16} y1={y} x2={x + 16} y2={y} dx={-6} dy={8} color={color} />
+      </g>,
+    );
   } else if (s.rz) {
     // engaste deslizante
     parts.push(<rect key="q" x={x - 7} y={y - 7} width={14} height={14} fill="none" stroke={color} strokeWidth={1.5} />);
@@ -172,13 +234,80 @@ export function SupportGlyph({ p, s, color = 'var(--member)' }: { p: Pt; s: Supp
       parts.push(<line key="bx" x1={x - 12} y1={y - 14} x2={x - 12} y2={y + 14} stroke={color} strokeWidth={1.5} />);
       parts.push(<Hatch key="hx" x1={x - 12} y1={y - 14} x2={x - 12} y2={y + 14} dx={-6} dy={5} color={color} />);
     }
-  } else if (s.rx && s.ry) tri('down', false);
-  else if (s.ry) tri('down', true);
-  else if (s.rx) tri('left', true);
-  if (!s.ry && s.ky) parts.push(<Spring key="ky" from={{ x, y }} dir={{ x: 0, y: 1 }} color={color} />);
-  if (!s.rx && s.kx) parts.push(<Spring key="kx" from={{ x, y }} dir={{ x: -1, y: 0 }} color={color} />);
-  if (!s.rz && s.kz) parts.push(<circle key="kz" cx={x} cy={y} r={9} fill="none" stroke={color} strokeDasharray="3 2" strokeWidth={1.4} />);
+  } else if (s.rx && s.ry) tri('t', layout.vertical, false);
+  else if (s.ry) tri('t', layout.vertical, true);
+  else if (s.rx) tri('t', layout.horizontal, true);
+  /** Mola de translação: na direção d a partir do nó, ou paralela e deslocada (shift) quando há barra dos dois lados. */
+  const spring = (key: string, d: Pt, shift: Pt | null | undefined) => {
+    const from = shift ? { x: x + shift.x, y: y + shift.y } : { x, y };
+    if (shift) parts.push(<line key={`${key}-c`} x1={x} y1={y} x2={from.x} y2={from.y} stroke={color} strokeWidth={1.4} />);
+    parts.push(<Spring key={key} from={from} dir={d} color={color} />);
+    return from;
+  };
+  if (!s.ry && (s.ky ?? 0) > 0) {
+    const d = layout.vertical;
+    const f = spring('ky', d, layout.verticalShift);
+    const side = layout.verticalShift ? Math.sign(layout.verticalShift.x) || 1 : 1;
+    label('kyl', { x: f.x + side * 12, y: f.y + d.y * 16 }, `${formatQuantity(s.ky!)} kN/m`, side > 0 ? 'start' : 'end');
+  }
+  if (!s.rx && (s.kx ?? 0) > 0) {
+    const d = layout.horizontal;
+    const f = spring('kx', d, layout.horizontalShift);
+    const up = layout.horizontalShift ? Math.sign(layout.horizontalShift.y) || -1 : -1;
+    label('kxl', { x: f.x + d.x * 14, y: f.y + up * 13 }, `${formatQuantity(s.kx!)} kN/m`, 'middle');
+  }
+  if (!s.rz && (s.kz ?? 0) > 0) {
+    const d = layout.spiral;
+    parts.push(<SpiralSpring key="kz" from={{ x, y }} dir={d} color={color} />);
+    const at = { x: x + d.x * 40 + (d.x >= 0 ? 4 : -4), y: y + d.y * 40 + (d.y > 0 ? 12 : -10) };
+    label('kzl', at, `${formatQuantity(s.kz!)} kN·m/rad`, d.x >= 0 ? 'start' : 'end');
+  }
   return <g>{parts}</g>;
+}
+
+/**
+ * Recalque (deslocamento imposto) num apoio: seta no sentido do deslocamento, com o valor;
+ * giro imposto: seta curva com o valor em rad. Fora das barras e do símbolo do apoio.
+ */
+export function SettlementGlyph({ p, s, layout = DEFAULT_LAYOUT }: { p: Pt; s: Support; layout?: GlyphLayout }) {
+  const color = 'var(--settle)';
+  const parts: ReactNode[] = [];
+  const { x, y } = p;
+  if (s.ry && s.dy) {
+    // seta vertical ao lado do símbolo do apoio, do lado livre
+    const side = layout.vertical.y >= 0 ? 1 : -1;
+    const lx = x + 26;
+    const y0 = y + side * 6;
+    const y1 = y + side * 40;
+    const down = s.dy < 0;
+    const [a, b] = down ? [Math.min(y0, y1), Math.max(y0, y1)] : [Math.max(y0, y1), Math.min(y0, y1)];
+    parts.push(<Arrow key="dy" x1={lx} y1={a} x2={lx} y2={b} color={color} width={2} />);
+    parts.push(
+      <Label key="dyl" x={lx + 6} y={(y0 + y1) / 2} anchor="start" color={color} weight={600} halo>
+        {`${formatQuantity(Math.abs(s.dy) * 1000)} mm`}
+      </Label>,
+    );
+  }
+  if (s.rx && s.dx) {
+    const side = layout.vertical.y >= 0 ? 1 : -1;
+    const ly = y + side * 46;
+    const right = s.dx > 0;
+    parts.push(<Arrow key="dx" x1={right ? x - 18 : x + 18} y1={ly} x2={right ? x + 18 : x - 18} y2={ly} color={color} width={2} />);
+    parts.push(
+      <Label key="dxl" x={x} y={ly + side * 12} color={color} weight={600} halo>
+        {`${formatQuantity(Math.abs(s.dx) * 1000)} mm`}
+      </Label>,
+    );
+  }
+  if (s.rz && s.dz) {
+    parts.push(<MomentArrow key="dz" p={p} ccw={s.dz > 0} color={color} r={30} />);
+    parts.push(
+      <Label key="dzl" x={x + 34} y={y - 30} anchor="start" color={color} weight={600} halo>
+        {`${formatQuantity(Math.abs(s.dz))} rad`}
+      </Label>,
+    );
+  }
+  return parts.length ? <g data-testid="settlement">{parts}</g> : null;
 }
 
 /** Rótula desenhada sobre a barra, perto do nó (dir: unitário da barra saindo do nó, em pixels). */

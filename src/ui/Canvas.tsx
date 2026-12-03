@@ -5,7 +5,8 @@ import { resolveClickNode, snapPoint } from './picking';
 import type { Analysis } from '../solver/analyze';
 import { isSelected, type Action, type UiState } from './state';
 import { fitView, hitTest, itemsInWindow, memberPolyline, modelBounds, toScreen, toWorld, zoomAt, type Pt, type ViewT } from './geometry';
-import { Arrow, HingeGlyph, Label, MomentArrow, NodeGlyph, SupportGlyph } from './glyphs';
+import { Arrow, HingeGlyph, Label, MomentArrow, NodeGlyph, SettlementGlyph, SupportGlyph } from './glyphs';
+import { supportLayout } from './supportLayout';
 import { hingeMarks } from './hinges';
 import { formatValue } from './format';
 import { ResultsLayer, type HoverInfo } from './ResultsLayer';
@@ -258,8 +259,12 @@ export function Canvas({ state, dispatch, analysis, fitKey, draftArc, svgRef, on
     }
     // apoios e nós
     for (const n of model.nodes) {
+      if (!n.support) continue;
       const p = toScreen(v, n.x, n.y);
-      if (n.support) content.push(<SupportGlyph key={`s-${n.id}`} p={p} s={n.support} />);
+      // símbolos sempre fora das barras que chegam ao nó
+      const layout = supportLayout(model, n.id, polylines);
+      content.push(<SupportGlyph key={`s-${n.id}`} p={p} s={n.support} layout={layout} showValues={!resultsView} />);
+      if (!resultsView) content.push(<SettlementGlyph key={`r-${n.id}`} p={p} s={n.support} layout={layout} />);
     }
     const pinned = new Set(hinges.supports);
     for (const n of model.nodes) {

@@ -36,3 +36,16 @@ export const UNIT = {
   kN: 1,
   rad: 1,
 } as const;
+
+/**
+ * Valor de dado (rigidez, recalque): até 4 algarismos significativos, sem zeros à direita e com
+ * espaço separando os milhares (3 000; 2,5; 0,001).
+ */
+export function formatQuantity(v: number): string {
+  if (!Number.isFinite(v)) return '';
+  if (Math.abs(v) >= 1e7 || (v !== 0 && Math.abs(v) < 1e-4)) return v.toExponential(2).replace('.', ',');
+  const r = Number(v.toPrecision(4));
+  const [int, dec] = String(Math.abs(r)).split('.');
+  const grouped = int.length > 3 ? int.replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009') : int;
+  return `${r < 0 ? '-' : ''}${grouped}${dec ? ',' + dec : ''}`;
+}

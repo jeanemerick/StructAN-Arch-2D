@@ -34,6 +34,7 @@
   --selected: #1d5fd1;
   --load: #c2410c;
   --reaction: #15803d;
+  --settle: #b91c1c;
   --pos: #1d5fd1;
   --neg: #d32f2f;
   --deformed: #7c3aed;
@@ -79,6 +80,8 @@
     --selected: #6ea3ff;
     --load: #ff9a5c;
     --reaction: #4fd08a;
+  --settle: #ff7a7a;
+    --settle: #ff7a7a;
     --pos: #6ea3ff;
     --neg: #ff6b6b;
     --deformed: #b794ff;
