@@ -42,7 +42,8 @@ function withoutH(sh: Extract<Shape, { kind: 'generic' | 'direct' }>): Shape {
   return rest as Shape;
 }
 
-export function SectionsPanel({ model, dispatch }: { model: Model; dispatch: Dispatch<Action> }) {
+/** Seções do modelo; com `only`, só a seção indicada (escolhida na árvore). */
+export function SectionsPanel({ model, dispatch, only }: { model: Model; dispatch: Dispatch<Action>; only?: string }) {
   const [err, setErr] = useState<string | null>(null);
   const apply = (fn: (m: Model) => Model) => dispatch({ type: 'apply', fn });
   const pos = (v: number) => v > 0;
@@ -54,7 +55,7 @@ export function SectionsPanel({ model, dispatch }: { model: Model; dispatch: Dis
         E em GPa, dimensões em cm. Em <b>Rigidez direta</b>, EA e EI são digitados (a barra somente axial só precisa de EA; a somente flexão, só de EI). As barras recebem a seção no
         painel de propriedades.
       </p>
-      {model.sections.map((s) => {
+      {model.sections.filter((s) => !only || s.id === only).map((s) => {
         const geo = sectionArea(s);
         const { EA, EI } = sectionProps(s);
         const users = model.members.filter((k) => k.sectionId === s.id).length;

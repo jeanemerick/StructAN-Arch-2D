@@ -11,6 +11,7 @@ import { StatusBar } from './StatusBar';
 import { NodePanel } from './panels/NodePanel';
 import { MemberPanel } from './panels/MemberPanel';
 import { SectionsPanel } from './panels/SectionsPanel';
+import { ModelTree, type Panel } from './ModelTree';
 import { NewArcForm, defaultDraft, draftPreview, pickPoint, type ArcDraft } from './panels/ArcForm';
 import { type Pt } from './geometry';
 import { pngBlob, stationsCsv } from './export';
@@ -46,7 +47,6 @@ function safeAnalyze(m: Model): Analysis {
   }
 }
 
-type SideTab = 'props' | 'sections';
 
 /** Pedido de confirmação mostrado na própria página (sem confirm do navegador). */
 interface Confirm {
@@ -142,7 +142,7 @@ export default function App() {
   const analysis = useMemo(() => safeAnalyze(model), [model]);
   const [fitKey, setFitKey] = useState(0);
   const [cursor, setCursor] = useState<Pt | null>(null);
-  const [tab, setTab] = useState<SideTab>('props');
+  const [panel, setPanel] = useState<Panel>({ kind: 'none' });
   const [draft, setDraft] = useState<ArcDraft>(() => defaultDraft(model.sections[0]?.id ?? 's1'));
   const [coordPt, setCoordPt] = useState<Pt>({ x: 0, y: 0 });
   const [dupOffset, setDupOffset] = useState<Pt | null>(null);
@@ -172,7 +172,6 @@ export default function App() {
   const setTool = (tool: Tool, nodeMode?: NodeMode) => {
     dispatch({ type: 'setTool', tool, nodeMode });
     setDupOffset(null);
-    if (tool === 'arc' || tool === 'node') setTab('props');
     if (tool === 'arc' && !model.sections.some((s) => s.id === draft.sectionId)) setDraft({ ...draft, sectionId: model.sections[0].id });
   };
 
@@ -196,7 +195,6 @@ export default function App() {
     if (selCount(state.selection) === 0) return;
     const o = suggestOffset(model, state.selection, state.grid);
     setDupOffset({ x: o.dx, y: o.dy });
-    setTab('props');
   };
 
   const applyDuplicate = () => {
@@ -282,9 +280,13 @@ export default function App() {
     if (i.target) {
       dispatch({ type: 'setTool', tool: 'select' });
       dispatch({ type: 'select', selection: i.target });
-      setTab('props');
     }
   };
+
+  // um item selecionado no desenho tem prioridade sobre o painel aberto pela árvore
+  useEffect(() => {
+    if (selCount(state.selection) > 0 && panel.kind !== 'none') setPanel({ kind: 'none' });
+  }, [state.selection]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const single = singleSelected(state.selection);
   const selNode = single?.kind === 'node' ? model.nodes.find((n) => n.id === single.id) : undefined;
@@ -383,28 +385,19 @@ export default function App() {
         </div>
       </div>
     );
+  } else if (panel.kind === 'sections') {
+    props = <SectionsPanel model={model} dispatch={dispatch} only={panel.id} />;
+  } else if (panel.kind === 'influence') {
+    props = <p className="help">Linhas de influência: em preparação.</p>;
   } else {
     props = (
-      <div>
-        <h3>Como montar o modelo</h3>
-        <p className="help">
-          1. <b>Barra</b>: clique no ponto inicial e no final (a grade ajuda a acertar as coordenadas).
-          <br />
-          2. <b>Arco</b>: escolha os dois nós das nascenças, a altura do arco e a forma (parábola, circular ou catenária); a equação y = f(x) livre fica como opção avançada.
-          <br />
-          3. <b>Selecionar</b>: clique num nó para definir apoio e cargas; numa barra para tipo, seção, rótulas, cargas e temperatura. Arraste para selecionar vários itens.
-          <br />
-          4. Veja reações, N, Q, M e deformada nas abas sob o desenho.
-        </p>
+      <div className="empty-editor">
+        <p className="help">Selecione um item na árvore ou no desenho para editar.</p>
         {exampleName && (
           <p className="help" data-testid="example-note">
-            <b>Modelo de exemplo:</b> {exampleName}. Altere à vontade ou clique em Novo para começar do zero.
+            Exemplo: {exampleName}
           </p>
         )}
-        <p className="help">
-          Modelo atual: {model.nodes.length} nós, {model.members.filter((k) => k.kind === 'bar').length} barras, {model.members.filter((k) => k.kind === 'arc').length} arcos.
-        </p>
-        <p className="help">Atalhos: V selecionar · N nó · B barra · A arco · F enquadrar · Del excluir · Ctrl+A tudo · Ctrl+D duplicar · Ctrl+Z desfazer · Esc volta.</p>
       </div>
     );
   }
@@ -494,15 +487,24 @@ export default function App() {
         hintText={hintText}
       />
       <aside className="side">
-        <div className="side-tabs">
-          <button className={tab === 'props' ? 'active' : ''} onClick={() => setTab('props')} data-testid="side-props">
-            Propriedades
-          </button>
-          <button className={tab === 'sections' ? 'active' : ''} onClick={() => setTab('sections')} data-testid="side-sections">
-            Seções
-          </button>
-        </div>
-        <div className="side-body">
+        <ModelTree
+          model={model}
+          selection={state.selection}
+          view={state.view}
+          panel={panel}
+          onSelect={(item, add) => {
+            dispatch({ type: 'setTool', tool: 'select' });
+            dispatch({ type: 'select', selection: item, how: add ? 'toggle' : 'replace' });
+          }}
+          onPanel={(p) => {
+            dispatch({ type: 'setTool', tool: 'select' });
+            dispatch({ type: 'select', selection: null });
+            setDupOffset(null);
+            setPanel(p);
+          }}
+          onView={(view) => dispatch({ type: 'setView', view })}
+        />
+        <div className="side-body" data-testid="editor">
           {confirm && (
             <div className="notice confirm" role="alertdialog" data-testid="confirm">
               <span>{confirm.message}</span>
@@ -532,8 +534,7 @@ export default function App() {
               </button>
             </div>
           )}
-          {tab === 'props' && props}
-          {tab === 'sections' && <SectionsPanel model={model} dispatch={dispatch} />}
+          {props}
         </div>
       </aside>
       {helpOpen && <HelpPanel onClose={() => setHelpOpen(false)} />}

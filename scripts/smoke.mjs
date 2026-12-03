@@ -203,6 +203,16 @@ await page.click('[data-testid=issues-toggle]');
 check((await count('[data-testid=issues-list] .issue')) >= 1, 'avisos listados a partir da barra de status');
 await page.keyboard.press('Escape');
 
+// árvore do modelo à esquerda: um clique seleciona e abre o editor; Seções abre as seções
+await openExample('portico-duas-aguas-tirantes');
+await page.click('[data-testid=tree-bar-m7]');
+check((await count('[data-testid=member-panel]')) === 1 && (await page.getAttribute('[data-member=m7]', 'stroke')) === 'var(--selected)', 'árvore: clicar numa barra seleciona e abre o editor');
+await page.click('[data-testid=tree-group-sections]');
+check((await count('[data-testid=sections-panel]')) === 1, 'árvore: Seções abre o editor das seções');
+await page.click('[data-testid=tree-view-M]');
+check((await page.getAttribute('[data-testid=tab-M]', 'class')).includes('active'), 'árvore: Resultados troca a vista');
+await page.keyboard.press('Escape');
+
 // E1: Ajuda com índice e busca, Esc fecha
 await page.click('[data-testid=help-open]');
 await page.waitForSelector('[data-testid=help]');
