@@ -67,7 +67,8 @@ export function influenceFrame(model: Model, li: InfluenceLine): { y0: number; a
     y0,
     amp,
     maxAbs,
-    bounds: { minX: Math.min(b.minX, ...xs), maxX: Math.max(b.maxX, ...xs), minY: bottom - 0.06 * span, maxY: b.maxY },
+    // à esquerda, espaço para o rótulo "LI (unidade)" da linha de base; acima, para o trem-tipo
+    bounds: { minX: Math.min(b.minX, ...xs) - 0.16 * span, maxX: Math.max(b.maxX, ...xs), minY: bottom - 0.06 * span, maxY: b.maxY + 0.14 * span },
   };
 }
 
@@ -232,22 +233,39 @@ export function InfluenceLayer({ model, ov, v }: { model: Model; ov: InfluenceOv
           );
       }
     }
-    ov.vehicle.loads.forEach((l, i) => {
-      const x = pos.xs[i];
-      if (x === undefined || x < P[0].x - 1e-9 || x > P[P.length - 1].x + 1e-9) return;
-      const s = toScreen(v, x, pathY(li, x));
+    // forças sobre a estrutura (rótulos próximos demais na tela viram um só: "3 × 100 kN")
+    const on = ov.vehicle.loads
+      .map((l, i) => ({ P: l.P, x: pos.xs[i] }))
+      .filter((q): q is { P: number; x: number } => q.x !== undefined && q.x >= P[0].x - 1e-9 && q.x <= P[P.length - 1].x + 1e-9)
+      .map((q) => ({ ...q, s: toScreen(v, q.x, pathY(li, q.x)) }))
+      .sort((a, b) => a.s.x - b.s.x);
+    const groups: (typeof on)[] = [];
+    for (const q of on) {
+      const g = groups[groups.length - 1];
+      if (g && q.s.x - g[g.length - 1].s.x < 48) g.push(q);
+      else groups.push([q]);
+    }
+    on.forEach((q, i) => {
       out.push(
         <g key={`vp-${i}`} data-testid="li-load">
-          <Arrow x1={s.x} y1={s.y - 52} x2={s.x} y2={s.y - 3} color="var(--load)" width={2} />
-          <Label x={s.x} y={s.y - 57} color="var(--load)" halo>
-            {formatQuantity(l.P)} kN
-          </Label>
+          <Arrow x1={q.s.x} y1={q.s.y - 52} x2={q.s.x} y2={q.s.y - 3} color="var(--load)" width={2} />
         </g>,
       );
       // ordenada lida pela força
-      const c = S(x, liAt(li, x, pos.side));
+      const c = S(q.x, liAt(li, q.x, pos.side));
       out.push(<line key={`vo-${i}`} x1={c.x} y1={b0.y} x2={c.x} y2={c.y} stroke="var(--load)" strokeWidth={1} strokeDasharray="2 3" />);
       out.push(<circle key={`vd-${i}`} cx={c.x} cy={c.y} r={2.6} fill="var(--load)" />);
+    });
+    groups.forEach((g, gi) => {
+      const same = g.every((q) => q.P === g[0].P);
+      const text = g.length === 1 ? `${formatQuantity(g[0].P)} kN` : same ? `${g.length} × ${formatQuantity(g[0].P)} kN` : `${g.map((q) => formatQuantity(q.P)).join(' + ')} kN`;
+      const cx = (g[0].s.x + g[g.length - 1].s.x) / 2;
+      const top = Math.min(...g.map((q) => q.s.y)) - 57;
+      out.push(
+        <Label key={`vl-${gi}`} x={cx} y={top} color="var(--load)" halo>
+          {text}
+        </Label>,
+      );
     });
   }
 

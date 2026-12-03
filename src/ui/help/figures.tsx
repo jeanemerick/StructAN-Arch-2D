@@ -1,4 +1,4 @@
-import { Arrow, HingeGlyph, Label, MomentArrow, NodeGlyph, SupportGlyph } from '../glyphs';
+import { Arrow, HingeGlyph, Label, MomentArrow, NodeGlyph, SettlementGlyph, SupportGlyph } from '../glyphs';
 import type { Support } from '../../model/types';
 
 /** Figuras do manual, em SVG e com as cores do tema. */
@@ -141,6 +141,35 @@ export function FigSupports() {
             <circle cx={cx} cy={50} r={3.6} fill="var(--glyph-fill)" stroke="var(--member)" strokeWidth={1.6} />
             <Label x={cx} y={112} size={11}>
               {x.name}
+            </Label>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+/** Molas sempre fora das barras, mola à rotação em espiral e recalque com seta e valor. */
+export function FigSymbols() {
+  const items: { s: Support; name: string; from: number }[] = [
+    { s: { rx: true, ry: true, rz: false, kz: 5000 }, name: 'Mola à rotação', from: -1 },
+    { s: { rx: false, ry: true, rz: false, kx: 2000 }, name: 'Mola em X (fora da barra)', from: 1 },
+    { s: { rx: true, ry: true, rz: false, dy: -0.01 }, name: 'Recalque de −10 mm em Y', from: -1 },
+  ];
+  return (
+    <svg viewBox="0 0 600 140" className="help-fig" role="img" aria-label="Molas e recalque">
+      {items.map((it, i) => {
+        const cx = 100 + i * 200;
+        const p = { x: cx, y: 56 };
+        const layout = { vertical: { x: 0, y: 1 }, horizontal: { x: -it.from, y: 0 }, fixed: { x: 0, y: 1 }, spiral: { x: -it.from * Math.SQRT1_2, y: -Math.SQRT1_2 } };
+        return (
+          <g key={it.name}>
+            <line x1={cx} y1={56} x2={cx + it.from * 60} y2={56} stroke="var(--member)" strokeWidth={2.4} />
+            <SupportGlyph p={p} s={it.s} layout={layout} />
+            {it.s.dy !== undefined && <SettlementGlyph p={p} s={it.s} layout={layout} />}
+            <circle cx={cx} cy={56} r={3.6} fill="var(--glyph-fill)" stroke="var(--member)" strokeWidth={1.6} />
+            <Label x={cx} y={126} size={11}>
+              {it.name}
             </Label>
           </g>
         );

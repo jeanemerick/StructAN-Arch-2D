@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FigAxes, FigBarTypes, FigHinges, FigProjection, FigSigns, FigSupports, FigThermal } from './figures';
+import { FigAxes, FigBarTypes, FigHinges, FigProjection, FigSigns, FigSupports, FigSymbols, FigThermal } from './figures';
 
 /** Seção do manual: título no índice e conteúdo. A busca percorre o texto renderizado. */
 export interface HelpSection {
@@ -21,8 +21,9 @@ export const MANUAL: HelpSection[] = [
           calcula as reações de apoio, os diagramas de esforço normal (N), esforço cortante (Q) e momento fletor (M) e a configuração deformada.
         </p>
         <p>
-          O recurso que distingue o programa é o <b>arco definido por equação</b>: além das formas prontas (parábola, arco circular e catenária, geradas entre dois nós a partir da
-          altura do arco), qualquer curva y = f(x) pode ser digitada.
+          O recurso que distingue o programa é o <b>arco</b>: além das formas prontas (parábola, arco circular e catenária, geradas entre dois nós a partir da altura do arco), o
+          arco pode vir de uma <b>tabela de coordenadas</b>, de uma <b>equação</b> de natureza escolhida (polinomial, senoidal, exponencial, logarítmica, catenária ou livre) ou da
+          <b> linha de pressões</b>, a geometria em que o arco fica só com esforço normal sob as cargas dadas. Há ainda <b>linhas de influência</b> e <b>trem-tipo</b>.
         </p>
         <h4>A tela</h4>
         <ul>
@@ -30,14 +31,16 @@ export const MANUAL: HelpSection[] = [
             <b>Barra superior</b>: Novo, Abrir, Salvar, Exemplos, Exportar (imagem PNG da vista e tabela CSV), Ajuda, Desfazer e Refazer.
           </li>
           <li>
-            <b>Coluna de ferramentas</b> (à esquerda): Selecionar, Nó, Barra, Arco, passo da grade, snap, Duplicar e Enquadrar.
+            <b>Faixa de ferramentas</b> (sobre o desenho): Selecionar, Nó, Barra, Arco, passo da grade, snap, Duplicar e Enquadrar. No celular, só os ícones.
           </li>
           <li>
             <b>Desenho</b> (centro): o modelo e os resultados. A roda do mouse aproxima e afasta; o botão do meio, o botão direito ou a tecla Espaço com o botão esquerdo movem a
             vista.
           </li>
           <li>
-            <b>Coluna esquerda</b>: a árvore do modelo (nós, barras, arcos, seções, apoios, rótulas, ações, resultados e análises) e, a seguir, o editor do item escolhido ou o formulário da ferramenta. As explicações de cada campo abrem ao passar o mouse sobre o ⓘ (ou tocando nele).
+            <b>Coluna esquerda</b>: a <b>árvore do modelo</b>, como nos programas de elementos finitos (nós, barras, arcos, seções, apoios, rótulas, ações, resultados e análises),
+            e, a seguir, o editor do item escolhido ou o formulário da ferramenta. Um clique num item da árvore seleciona o elemento no desenho e abre o editor; os grupos abrem e
+            fecham pela seta. As explicações de cada campo abrem numa janela suspensa ao passar o mouse sobre o ⓘ (ou tocando nele).
           </li>
           <li>
             <b>Barra de vistas</b>: Modelo, Reações de apoio, Esforço normal, Esforço cortante, Momento fletor e Deformada, com as opções de escala, valores e reações.
@@ -119,7 +122,8 @@ export const MANUAL: HelpSection[] = [
             <b>Barra</b> (<K>B</K>): clique no ponto inicial e no final; a barra seguinte começa no último nó. <K>Esc</K> ou o botão direito encerram.
           </li>
           <li>
-            <b>Arco</b> (<K>A</K>): formulário do arco, com os nós das nascenças, forma e altura do arco (ou a equação livre).
+            <b>Arco</b> (<K>A</K>): formulário do arco, com quatro modos (seção 10): <b>Entre dois nós</b> (forma e altura do arco), <b>Tabela de coordenadas</b>,{' '}
+            <b>Equação y = f(x)</b> e <b>Linha de pressões</b>.
           </li>
           <li>
             <b>Duplicar</b> (<K>Ctrl</K>+<K>D</K>): copia a seleção com apoios, cargas, rótulas, tipos, seções e temperatura. O deslocamento sugerido deixa folga para os diagramas
@@ -213,6 +217,14 @@ export const MANUAL: HelpSection[] = [
             <b>Direção desmarcada</b>: livre ou com <b>mola</b>. O campo é a rigidez (kN/m ou kN·m/rad); zero deixa a direção livre. Rigidez negativa é erro.
           </li>
         </ul>
+        <h4>Simbologia</h4>
+        <FigSymbols />
+        <p>
+          Os símbolos seguem as publicações técnicas e ficam sempre <b>fora das barras</b>: o triângulo do apoio e a parede do engaste vão para o lado livre do nó; a mola de
+          translação é desenhada na direção dela, do lado oposto às barras (se houver barras dos dois lados, a mola é deslocada e ligada ao nó por um traço); a <b>mola à rotação</b>{' '}
+          é uma espiral. O valor da rigidez aparece junto da mola. O <b>recalque</b> é uma seta vermelha no sentido do deslocamento imposto, com o valor (por exemplo, 10 mm), e o
+          recalque de rotação, uma seta curva.
+        </p>
         <h4>Rótulas</h4>
         <FigHinges />
         <p>A rótula libera a rotação relativa entre a barra e o nó. Há duas maneiras de atribuí-la, com desenhos diferentes:</p>
@@ -243,7 +255,7 @@ export const MANUAL: HelpSection[] = [
           </li>
           <li>
             <b>Inextensível</b> (só flexão): só EI; a deformação axial é desprezada. O programa adota uma rigidez axial de penalidade que deixa a flexibilidade axial da barra
-            (ou do arco inteiro) 10⁶ vezes menor que a de flexão: a variação de comprimento fica desprezível e o esforço normal sai do equilíbrio. Se a barra for impedida de se
+            (ou do arco inteiro) pelo menos 10⁶ vezes menor que a de flexão da estrutura: a variação de comprimento fica desprezível e o esforço normal sai do equilíbrio. Se a barra for impedida de se
             alongar com a temperatura, o programa avisa, pois nesse caso o esforço normal de uma barra inextensível não tem sentido físico.
           </li>
         </ul>
@@ -257,7 +269,10 @@ export const MANUAL: HelpSection[] = [
     body: (
       <>
         <h4>Ações no nó</h4>
-        <p>Fx e Fy em kN, Mz em kN·m. Sinais pelos eixos globais: Fy negativo segue a gravidade; Mz positivo é anti-horário.</p>
+        <p>
+          Forças Fx e Fy em kN e momento Mz em kN·m (o momento é uma ação, e não uma carga; por isso o grupo se chama Ações). Sinais pelos eixos globais: Fy negativo segue a
+          gravidade; Mz positivo é anti-horário.
+        </p>
         <h4>Carga distribuída</h4>
         <p>No painel da barra ou do arco, cada carga tem direção, valor no início e no fim (variação linear; nos arcos, linear em x) e, nas direções globais, a referência:</p>
         <ul>
@@ -484,6 +499,18 @@ export const MANUAL: HelpSection[] = [
               <td>Diminua a altura do arco ou escolha a parábola.</td>
             </tr>
             <tr>
+              <td>Trecho …: o comprimento (…) não pode ser menor que a distância entre os pontos</td>
+              <td>Na tabela de coordenadas, deixe o comprimento vazio (trecho reto) ou informe um valor maior que a distância.</td>
+            </tr>
+            <tr>
+              <td>Com essas cargas não há arco comprimido com essa altura</td>
+              <td>Na linha de pressões, confira o sentido das cargas (sempre no da gravidade, em valores positivos) e a altura do arco.</td>
+            </tr>
+            <tr>
+              <td>O caminho da carga móvel precisa avançar em x</td>
+              <td>Nas linhas de influência, desmarque os elementos que se sobrepõem na horizontal (pilares, tirante sob o arco).</td>
+            </tr>
+            <tr>
               <td>O recalque do nó … é ignorado: essa direção não está restringida</td>
               <td>Marque a direção (o recalque só vale em direção restringida).</td>
             </tr>
@@ -498,16 +525,61 @@ export const MANUAL: HelpSection[] = [
   },
   {
     id: 'equacoes',
-    title: '10. Arcos por equação y = f(x)',
+    title: '10. Arcos: entre dois nós, tabela, equação e linha de pressões',
     body: (
       <>
+        <p>Na ferramenta Arco, o primeiro campo escolhe o modo de gerar a geometria. Todos criam nós nas nascenças, ligados às barras que já estiverem lá.</p>
+        <h4>Entre dois nós</h4>
         <p>
-          Na ferramenta Arco, escolha <b>Equação livre (avançado)</b>. Digite y = f(x) em coordenadas globais (metros), o x inicial e o x final. Um arco criado entre dois nós também
-          pode ter a equação editada pelo botão "Editar a equação"; ele passa então a ser de equação livre e deixa de se refazer quando uma nascença se move.
+          Clique no nó inicial e no final (ou digite as coordenadas), escolha a forma (parábola, arco circular ou catenária) e a altura do arco f, medida na vertical a partir da
+          corda, no meio do vão. As nascenças podem estar em níveis diferentes. O arco fica preso aos nós e é refeito quando uma nascença se move.
         </p>
+        <h4>Tabela de coordenadas</h4>
         <p>
-          Sintaxe: <code>x</code>, números com vírgula ou ponto, <code>pi</code>, <code>e</code>, os operadores <code>+ - * / ^</code> e as funções{' '}
-          <code>sqrt sin cos tan asin acos atan sinh cosh tanh exp ln log abs</code> (<code>log</code> é base 10). Escreva <code>2*x</code>, e não <code>2x</code>.
+          Informe os pontos (x, y) em ordem (ou clique no desenho para acrescentar pontos). Para cada trecho, o <b>comprimento</b> até o ponto seguinte é opcional:
+        </p>
+        <ul>
+          <li>vazio: o trecho é reto, com a menor distância entre os dois pontos (uma barra);</li>
+          <li>
+            maior que a distância: o trecho vira um arco de circunferência que passa pelos dois pontos com esse comprimento, curvado para cima (um arco). Comprimento menor que a
+            distância é erro, e o arco não pode passar da vertical.
+          </li>
+        </ul>
+        <h4>Equação y = f(x)</h4>
+        <p>Escolha a <b>natureza da função</b> e informe os parâmetros; a equação é montada e mostrada para conferência:</p>
+        <table className="help-table">
+          <tbody>
+            <tr>
+              <td>Polinomial de grau n</td>
+              <td>y = a0 + a1·x + a2·x² + … + an·xⁿ</td>
+            </tr>
+            <tr>
+              <td>Senoidal</td>
+              <td>y = c + A·sen(k·x + φ)</td>
+            </tr>
+            <tr>
+              <td>Exponencial</td>
+              <td>y = c + A·exp(k·x)</td>
+            </tr>
+            <tr>
+              <td>Logarítmica</td>
+              <td>y = c + A·ln(k·x + b)</td>
+            </tr>
+            <tr>
+              <td>Cosseno hiperbólico (catenária)</td>
+              <td>y = c − a·cosh((x − x0)/a)</td>
+            </tr>
+            <tr>
+              <td>Livre</td>
+              <td>a equação digitada</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          Na equação livre, digite y = f(x) em coordenadas globais (metros), com o x inicial e o x final. Sintaxe: <code>x</code>, números com vírgula ou ponto, <code>pi</code>,{' '}
+          <code>e</code>, os operadores <code>+ - * / ^</code> e as funções <code>sqrt sin cos tan asin acos atan sinh cosh tanh exp ln log abs</code> (<code>log</code> é base
+          10). Escreva <code>2*x</code>, e não <code>2x</code>. A função <code>tabela(x; x0 y0; x1 y1; …)</code> dá a curva suave (spline cúbica natural) pelos pontos listados; é a
+          forma em que a linha de pressões com peso próprio é guardada.
         </p>
         <ul>
           <li>
@@ -521,20 +593,86 @@ export const MANUAL: HelpSection[] = [
           </li>
         </ul>
         <p>
-          No modo entre dois nós, a parábola aceita nascenças em níveis diferentes (a altura é medida da corda, no meio do vão); o arco circular e a catenária também, desde que a
-          curva continue sendo uma função de x.
+          Um arco criado entre dois nós também pode ter a equação editada pelo botão "Editar a equação"; ele passa então a ser de equação livre e deixa de se refazer quando uma
+          nascença se move.
         </p>
+        <h4>Linha de pressões (arco funicular)</h4>
+        <p>
+          A linha de pressões é a geometria em que o arco, sob um carregamento, fica <b>só com esforço normal</b> (M = 0 e Q = 0 em toda parte). Informe as nascenças, a altura do
+          arco f no meio do vão e as cargas, todas no sentido da gravidade e em valores positivos: carga por metro de projeção (linear do início ao fim do vão), peso próprio g por
+          metro de comprimento do arco e forças concentradas (x, P). O programa gera
+        </p>
+        <p>
+          <i>y(x) = corda(x) + M₀(x)/H</i>, com M₀ o momento da viga biapoiada de mesmo vão sob as mesmas cargas e H = M₀(meio do vão)/f o empuxo.
+        </p>
+        <ul>
+          <li>Carga uniforme por projeção: parábola. Força concentrada no meio: dois trechos retos (triângulo). Peso próprio por comprimento: catenária.</li>
+          <li>
+            Sem peso próprio, a solução é exata, com quebras nos pontos das forças concentradas; com peso próprio, a geometria é obtida por iteração e guardada como curva tabelada.
+          </li>
+          <li>
+            As opções <b>Aplicar estas cargas ao arco</b> e <b>Apoios de 2º gênero nas nascenças</b> deixam o modelo pronto: o arco é dividido nos pontos das forças concentradas e
+            a análise confirma M ≈ 0 (com a barra inextensível, M some; com a de pórtico, sobra só o efeito do encurtamento axial). O empuxo H aparece no formulário.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: 'influencia',
+    title: '11. Linhas de influência e trem-tipo',
+    body: (
+      <>
+        <p>
+          Em <b>Análises</b>, na árvore, abra <b>Linhas de influência e trem-tipo</b>. A linha de influência (LI) de um efeito é o valor desse efeito quando uma força unitária
+          vertical, de 1 kN no sentido da gravidade, percorre a estrutura. Cada posição da força é uma análise completa da estrutura sem as outras ações (o modelo não é alterado).
+        </p>
+        <h4>Efeito</h4>
+        <ul>
+          <li>
+            <b>Reação de apoio</b>: o nó apoiado e a direção (Rx, Ry ou Mz), entre as restringidas ou com mola.
+          </li>
+          <li>
+            <b>Esforço numa seção</b>: a barra ou o arco, a posição (na barra, a distância ao nó inicial; no arco, a abscissa x) e o esforço N, Q ou M, com as convenções de sinal
+            da seção 7. O efeito é lido do lado do nó inicial; com a força exatamente na seção, N e Q saltam e o diagrama mostra os dois limites.
+          </li>
+        </ul>
+        <h4>Caminho da carga móvel</h4>
+        <p>
+          São as barras e os arcos por onde a força passa; precisam avançar em x sem se sobrepor na horizontal. O padrão escolhe os elementos mais altos: a viga de um pórtico (sem
+          os pilares) ou o arco (sem o tirante). <b>Posições da carga por barra</b> define quantas posições são calculadas em cada elemento (padrão 24).
+        </p>
+        <h4>Desenho</h4>
+        <p>
+          O diagrama aparece sob a estrutura, com a linha de base no comprimento do caminho. Como na deformada de Müller-Breslau, as <b>ordenadas positivas são desenhadas no
+          sentido da força</b> (para o lado da gravidade), em azul, e as negativas para o lado da estrutura, em vermelho, com os sinais + e − nas áreas. Os valores aparecem nos
+          extremos e nos saltos; uma linha tracejada liga a seção (ou o apoio) ao diagrama. O painel mostra a maior e a menor ordenada e as áreas positiva e negativa.
+        </p>
+        <h4>Trem-tipo</h4>
+        <p>
+          O veículo é definido por forças concentradas P com a distância de cada uma à primeira e por uma carga distribuída q (a multidão). O padrão é 3 × 100 kN a cada 1,5 m e
+          q = 10 kN/m; ajuste conforme a norma do projeto (classes da NBR 7188, por exemplo). O programa procura a posição mais desfavorável das forças, nos dois sentidos de marcha
+          (sempre há uma força sobre um vértice da LI), e aplica q só nos trechos em que ela aumenta o efeito procurado:
+        </p>
+        <p>
+          <i>valor máximo = Σ P·η + q·(área positiva)</i> e <i>valor mínimo = Σ P·η + q·(área negativa)</i>, com η as ordenadas sob as forças.
+        </p>
+        <p>
+          A posição escolhida (a do máximo ou a do mínimo) é desenhada sobre a estrutura, com as ordenadas lidas marcadas na LI. Conferência: viga biapoiada de 10 m, M no meio do
+          vão, 3 × 100 kN a cada 1,5 m e q = 10 kN/m: máximo = 100·(2,5 + 1,75 + 1,75) + 10·12,5 = 725 kN·m.
+        </p>
+        <p>Qualquer alteração do modelo, do efeito ou do caminho apaga a LI desenhada; clique em Calcular de novo.</p>
       </>
     ),
   },
   {
     id: 'limitacoes',
-    title: '11. Limitações',
+    title: '12. Limitações',
     body: (
       <ul>
         <li>Análise linear elástica de primeira ordem; sem efeitos de segunda ordem, flambagem ou não linearidade de material.</li>
         <li>Euler–Bernoulli: a deformação por cortante é desprezada.</li>
-        <li>Sem casos e combinações de carga, linhas de influência, apoios inclinados ou peso próprio automático.</li>
+        <li>Sem casos e combinações de carga, apoios inclinados ou peso próprio automático. A carga móvel das linhas de influência é só vertical.</li>
         <li>Seção constante em cada barra e em cada arco.</li>
         <li>Arco descrito como y = f(x): não há arco com trechos verticais no interior nem curvas fechadas.</li>
       </ul>
@@ -542,7 +680,7 @@ export const MANUAL: HelpSection[] = [
   },
   {
     id: 'exemplos',
-    title: '12. Exemplos resolvidos',
+    title: '13. Exemplos resolvidos',
     body: (
       <>
         <p>
