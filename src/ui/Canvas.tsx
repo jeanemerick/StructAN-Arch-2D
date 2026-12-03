@@ -4,7 +4,8 @@ import { addBar } from '../model/ops';
 import { resolveClickNode, snapPoint } from './picking';
 import type { Analysis } from '../solver/analyze';
 import { isSelected, type Action, type UiState } from './state';
-import { fitView, hitTest, itemsInWindow, memberPolyline, modelBounds, toScreen, toWorld, zoomAt, type Pt, type ViewT } from './geometry';
+import { fitView, hitTest, itemsInWindow, memberPolyline, modelBounds, toScreen, toWorld, zoomAt, type Bounds, type Pt, type ViewT } from './geometry';
+import { InfluenceLayer, type InfluenceOverlay } from './InfluenceLayer';
 import { Arrow, HingeGlyph, Label, MomentArrow, NodeGlyph, SettlementGlyph, SupportGlyph } from './glyphs';
 import { supportLayout } from './supportLayout';
 import { hingeMarks } from './hinges';
@@ -26,11 +27,15 @@ interface Props {
   marks?: Pt[];
   /** Dica mostrada no alto do desenho (substitui a padrão da ferramenta). */
   hintText?: string;
+  /** Linha de influência a desenhar sob a estrutura (no lugar das ações e dos resultados). */
+  influence?: InfluenceOverlay | null;
+  /** Região a enquadrar (padrão: o modelo). */
+  fitBounds?: Bounds | null;
 }
 
 const HIT_PX = 8;
 
-export function Canvas({ state, dispatch, analysis, fitKey, draftArc, svgRef, onCursor, pick, marks, hintText }: Props) {
+export function Canvas({ state, dispatch, analysis, fitKey, draftArc, svgRef, onCursor, pick, marks, hintText, influence, fitBounds }: Props) {
   const { model, tool, selection, barStart } = state;
   const wrapRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -63,8 +68,10 @@ export function Canvas({ state, dispatch, analysis, fitKey, draftArc, svgRef, on
   // enquadrar na primeira medida e quando pedido
   const modelRef = useRef(model);
   modelRef.current = model;
+  const fitRef = useRef(fitBounds);
+  fitRef.current = fitBounds;
   useEffect(() => {
-    if (size.w > 0 && size.h > 0) setView(fitView(modelBounds(modelRef.current), size.w, size.h));
+    if (size.w > 0 && size.h > 0) setView(fitView(fitRef.current ?? modelBounds(modelRef.current), size.w, size.h));
   }, [fitKey, size.w > 0 && size.h > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -202,7 +209,8 @@ export function Canvas({ state, dispatch, analysis, fitKey, draftArc, svgRef, on
   };
 
   const v = view;
-  const resultsView = state.view !== 'model';
+  const resultsView = state.view !== 'model' && !influence;
+  const plain = resultsView || !!influence;
 
   const content: ReactNode[] = [];
   if (v) {
@@ -242,7 +250,7 @@ export function Canvas({ state, dispatch, analysis, fitKey, draftArc, svgRef, on
     if (resultsView && analysis.ok) {
       content.push(<ResultsLayer key="res" model={model} analysis={analysis} view={state.view} v={v} scale={state.scale} showValues={state.showValues} showReactions={state.showReactions} hoverPx={cursor ? toScreen(v, cursor.x, cursor.y) : null} onHover={setHover} height={size.h} />);
     }
-    if (!resultsView) content.push(<LoadsLayer key="loads" model={model} v={v} polylines={polylines} onAxis={state.loadsOnAxis} />);
+    if (!plain) content.push(<LoadsLayer key="loads" model={model} v={v} polylines={polylines} onAxis={state.loadsOnAxis} />);
     // rótulas de extremidade de barra (as dos nós rotulados são o próprio desenho do nó)
     const hinges = hingeMarks(model);
     for (const h of hinges.ends) {
@@ -263,8 +271,8 @@ export function Canvas({ state, dispatch, analysis, fitKey, draftArc, svgRef, on
       const p = toScreen(v, n.x, n.y);
       // símbolos sempre fora das barras que chegam ao nó
       const layout = supportLayout(model, n.id, polylines);
-      content.push(<SupportGlyph key={`s-${n.id}`} p={p} s={n.support} layout={layout} showValues={!resultsView} />);
-      if (!resultsView) content.push(<SettlementGlyph key={`r-${n.id}`} p={p} s={n.support} layout={layout} />);
+      content.push(<SupportGlyph key={`s-${n.id}`} p={p} s={n.support} layout={layout} showValues={!plain} />);
+      if (!plain) content.push(<SettlementGlyph key={`r-${n.id}`} p={p} s={n.support} layout={layout} />);
     }
     const pinned = new Set(hinges.supports);
     for (const n of model.nodes) {
@@ -272,6 +280,7 @@ export function Canvas({ state, dispatch, analysis, fitKey, draftArc, svgRef, on
       const hl = isSelected(selection, 'node', n.id) || barStart === n.id;
       content.push(<NodeGlyph key={`n-${n.id}`} p={p} hinge={!!n.hinge || pinned.has(n.id)} kind={n.hinge ? 'rotula' : pinned.has(n.id) ? 'articulacao' : 'no'} highlight={hl} id={n.id} />);
     }
+    if (influence) content.push(<InfluenceLayer key="li" model={model} ov={influence} v={v} />);
     // pré-visualizações
     if (draftArc && draftArc.length > 1) {
       const sp = draftArc.map((p) => toScreen(v, p.x, p.y));

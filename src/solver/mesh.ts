@@ -32,10 +32,12 @@ export interface MeshElem {
 
 /**
  * Barra somente flexão (inextensível): rigidez axial de penalidade EA = P·12EI/Lm², com Lm o
- * comprimento da barra ou do arco inteiro (não do trecho da poligonal). Assim a flexibilidade
- * axial da peça fica P vezes menor que a de flexão dela, qualquer que seja o número de
- * segmentos, e a rigidez de um trecho curto não estoura o condicionamento da matriz
- * (P·Lm/ℓ ≈ 2·10⁸ com 200 segmentos). O erro de inextensibilidade é da ordem de 1/P.
+ * maior entre o comprimento da barra (ou do arco inteiro, não do trecho da poligonal) e a
+ * dimensão do modelo (maior lado do retângulo que contém os nós). Assim a flexibilidade axial
+ * da peça fica pelo menos P vezes menor que a de flexão da estrutura, e a rigidez de uma peça
+ * curta (um trecho de arco, ou uma barra dividida para a carga móvel da linha de influência)
+ * não estoura o condicionamento da matriz (P·Lm/ℓ ≈ 2·10⁸ com 200 segmentos). O erro de
+ * inextensibilidade é da ordem de 1/P.
  */
 export const INEXTENSIBLE_PENALTY = 1e6;
 
@@ -136,7 +138,22 @@ export function buildMesh(model: Model): Mesh {
     return elems.length - 1;
   };
 
-  const penalty = (EI: number, Lm: number) => (INEXTENSIBLE_PENALTY * 12 * EI) / (Lm * Lm);
+  // dimensão do modelo: piso do comprimento de referência da penalidade
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let y0 = Infinity;
+  let y1 = -Infinity;
+  for (const n of model.nodes) {
+    x0 = Math.min(x0, n.x);
+    x1 = Math.max(x1, n.x);
+    y0 = Math.min(y0, n.y);
+    y1 = Math.max(y1, n.y);
+  }
+  const Lref = model.nodes.length ? Math.max(x1 - x0, y1 - y0) : 0;
+  const penalty = (EI: number, Lm: number) => {
+    const L = Math.max(Lm, Lref);
+    return (INEXTENSIBLE_PENALTY * 12 * EI) / (L * L);
+  };
 
   // rótula atribuída pelo nó: libera a ponta de todas as barras que chegam a ele
   const hingedNode = (id: Id) => !!byId.get(id)?.hinge;

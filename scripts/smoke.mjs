@@ -254,6 +254,46 @@ await page.click('[data-testid=tree-view-M]');
 check((await page.getAttribute('[data-testid=tab-M]', 'class')).includes('active'), 'árvore: Resultados troca a vista');
 await page.keyboard.press('Escape');
 
+// linhas de influência e trem-tipo
+{
+  const fill = async (id, v) => {
+    await page.fill(`[data-testid=${id}]`, v);
+    await page.press(`[data-testid=${id}]`, 'Tab');
+  };
+  const calc = async () => {
+    await page.click('[data-testid=li-calc]');
+    await page.waitForSelector('[data-testid=li-result], [data-testid=li-error]');
+  };
+  await openExample('viga-biapoiada');
+  await page.click('[data-testid=tree-influence]');
+  check((await count('[data-testid=influence-panel]')) === 1, 'árvore: Análises abre o painel de linhas de influência');
+  await page.selectOption('[data-testid=li-kind]', 'section');
+  await page.selectOption('[data-testid=li-effort]', 'M');
+  await fill('li-pos', '3');
+  await calc();
+  const liMax = (await page.textContent('[data-testid=li-max]')).trim();
+  const ttMax = (await page.textContent('[data-testid=tt-max]')).trim();
+  check(liMax.startsWith('1,50') && ttMax.startsWith('345,0'), `LI de M no meio da viga de 6 m: pico ${liMax} (L/4 = 1,50); trem-tipo 3 × 100 kN + 10 kN/m: ${ttMax} (345,0)`);
+  check((await count('[data-testid=influence-layer]')) === 1 && (await count('[data-testid=li-load]')) === 3, 'LI desenhada sob a estrutura, com o trem-tipo na posição do máximo');
+  await page.selectOption('[data-testid=li-effort]', 'Q');
+  await calc();
+  const qMax = (await page.textContent('[data-testid=li-max]')).trim();
+  const qMin = (await page.textContent('[data-testid=li-min]')).trim();
+  check(qMax.startsWith('0,500') && qMin.startsWith('-0,500'), `LI de Q no meio do vão salta de ${qMin} para ${qMax}`);
+  await openExample('arco-triarticulado');
+  await page.click('[data-testid=tree-influence]');
+  await page.selectOption('[data-testid=li-kind]', 'reaction');
+  await page.selectOption('[data-testid=li-dir]', 'fx');
+  await calc();
+  const hMax = (await page.textContent('[data-testid=li-max]')).trim();
+  check(hMax.startsWith('1,00'), `arco triarticulado: LI do empuxo com pico L/(4f) = ${hMax}`);
+  const pts = (await page.getAttribute('[data-member=m1]', 'points')).split(' ');
+  const [px, py] = pts[Math.floor(pts.length / 2)].split(',').map(Number);
+  const svgBox = await page.locator('[data-testid=canvas]').boundingBox();
+  await page.mouse.click(svgBox.x + px, svgBox.y + py);
+  check((await count('[data-testid=influence-layer]')) === 0, 'selecionar uma barra no desenho fecha o painel e a LI');
+}
+
 // E1: Ajuda com índice e busca, Esc fecha
 await page.click('[data-testid=help-open]');
 await page.waitForSelector('[data-testid=help]');

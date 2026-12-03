@@ -18,6 +18,9 @@ import { pngBlob, stationsCsv } from './export';
 import { saveFile, warmUpSaver } from './saver';
 import { hotkeyTarget } from './hotkeys';
 import { Field, FormScope, Heading, NumField } from './widgets';
+import { InfluencePanel, defaultSetup, effectiveSetup, setupEffect, type InfluenceSetup } from './panels/InfluencePanel';
+import { influenceFrame, type InfluenceOverlay } from './InfluenceLayer';
+import { influenceLine, vehicleEnvelope, type InfluenceLine } from '../solver/influence';
 import { HelpPanel } from './help/HelpPanel';
 
 const STORAGE_KEY = 'structan-arch-2d:modelo';
@@ -153,6 +156,11 @@ export default function App() {
   const [dupOffset, setDupOffset] = useState<Pt | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  // linhas de influência e trem-tipo
+  const [infSetup, setInfSetup] = useState<InfluenceSetup>(defaultSetup);
+  const [infLi, setInfLi] = useState<InfluenceLine | null>(null);
+  const [infError, setInfError] = useState<string | null>(null);
+  const [infBusy, setInfBusy] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -186,6 +194,8 @@ export default function App() {
     dispatch({ type: 'load', model: m });
     dispatch({ type: 'setTool', tool: 'select' });
     setDupOffset(null);
+    // outro modelo: as escolhas da LI (barra, seção, caminho) voltam ao padrão; o trem-tipo fica
+    setInfSetup((s) => ({ ...defaultSetup(), vehicle: s.vehicle, divisions: s.divisions }));
     setFitKey((k) => k + 1);
   };
 
@@ -287,6 +297,44 @@ export default function App() {
       dispatch({ type: 'select', selection: i.target });
     }
   };
+
+  // a LI calculada vale para o modelo em que foi calculada
+  useEffect(() => {
+    setInfLi(null);
+    setInfError(null);
+  }, [model]);
+  const infEnv = useMemo(() => (infLi ? vehicleEnvelope(infLi, infSetup.vehicle) : null), [infLi, infSetup.vehicle]);
+  const calcInfluence = () => {
+    const r = setupEffect(model, infSetup);
+    if (typeof r === 'string') {
+      setInfError(r);
+      setInfLi(null);
+      return;
+    }
+    setInfBusy(true);
+    setInfError(null);
+    // deixa o botão mostrar "Calculando…" antes do cálculo
+    setTimeout(() => {
+      try {
+        const res = influenceLine(model, r.effect, r.path, infSetup.divisions);
+        if (res.ok) {
+          setInfLi(res.li);
+          setFitKey((k) => k + 1);
+        } else {
+          setInfLi(null);
+          setInfError(res.error);
+        }
+      } catch (e) {
+        setInfLi(null);
+        setInfError(`Erro interno no cálculo da linha de influência: ${(e as Error).message}`);
+      }
+      setInfBusy(false);
+    }, 30);
+  };
+  const showInfluence = panel.kind === 'influence' && infLi !== null;
+  const overlay: InfluenceOverlay | null = showInfluence && infLi
+    ? { li: infLi, vehicle: infSetup.vehicle, position: infEnv && infSetup.show !== 'none' ? infEnv[infSetup.show] : null }
+    : null;
 
   // um item selecionado no desenho tem prioridade sobre o painel aberto pela árvore
   useEffect(() => {
@@ -400,7 +448,26 @@ export default function App() {
   } else if (panel.kind === 'sections') {
     props = <SectionsPanel model={model} dispatch={dispatch} only={panel.id} />;
   } else if (panel.kind === 'influence') {
-    props = <p className="help">Linhas de influência: em preparação.</p>;
+    props = (
+      <InfluencePanel
+        model={model}
+        setup={infSetup}
+        setSetup={(s) => {
+          // outro efeito, caminho ou número de posições: a LI desenhada deixa de valer
+          const k = (q: InfluenceSetup) => JSON.stringify([q.kind, q.nodeId, q.dir, q.memberId, q.pos, q.effort, q.path, q.divisions]);
+          if (k(s) !== k(effectiveSetup(model, infSetup))) {
+            setInfLi(null);
+            setInfError(null);
+          }
+          setInfSetup(s);
+        }}
+        li={infLi}
+        env={infEnv}
+        error={infError}
+        busy={infBusy}
+        onCalc={calcInfluence}
+      />
+    );
   } else {
     props = (
       <div className="empty-editor">
@@ -499,6 +566,8 @@ export default function App() {
         pick={pick}
         marks={marks}
         hintText={hintText}
+        influence={overlay}
+        fitBounds={overlay ? influenceFrame(model, overlay.li).bounds : null}
       />
       <aside className="side">
         <ModelTree

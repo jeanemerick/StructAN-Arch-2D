@@ -1145,3 +1145,37 @@ table.res tr.clickable:hover {
     text-overflow: ellipsis;
   }
 }
+
+/* linhas de influência e trem-tipo */
+.li-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 2px 0 6px;
+}
+.li-result {
+  margin: 6px 0 4px;
+  padding: 6px 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.li-result .help {
+  margin: 0 0 4px;
+}
+.kv {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.kv th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--muted);
+  padding: 2px 0;
+}
+.kv td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 0;
+}
