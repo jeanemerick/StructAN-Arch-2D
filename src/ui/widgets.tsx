@@ -21,13 +21,16 @@ interface NumProps {
   testid?: string;
   title?: string;
   inputRef?: Ref<HTMLInputElement>;
+  /** Campo opcional: vazio confirma NaN (valor não informado). */
+  optional?: boolean;
+  placeholder?: string;
 }
 
 /**
  * Campo numérico: aceita vírgula ou ponto, aplica ao sair do campo ou com Enter. Valor não
  * finito (NaN) aparece vazio. Dentro de um FormScope, o Enter também envia o formulário.
  */
-export function NumField({ value, onCommit, unit, factor = 1, valid, disabled, testid, title, inputRef }: NumProps) {
+export function NumField({ value, onCommit, unit, factor = 1, valid, disabled, testid, title, inputRef, optional, placeholder }: NumProps) {
   const autoId = useId();
   const shown = showNumber(value / factor);
   const [draft, setDraft] = useState(shown);
@@ -43,6 +46,11 @@ export function NumField({ value, onCommit, unit, factor = 1, valid, disabled, t
 
   const commit = () => {
     setEditing(false);
+    if (optional && draft.trim() === '') {
+      setBad(false);
+      if (shown !== '') onCommit(NaN);
+      return;
+    }
     const v = parseNumber(draft);
     if (v === null || (valid && !valid(v * factor))) {
       setBad(true);
@@ -62,6 +70,7 @@ export function NumField({ value, onCommit, unit, factor = 1, valid, disabled, t
         id={testid ?? autoId}
         ref={inputRef}
         value={draft}
+        placeholder={placeholder}
         disabled={disabled}
         data-testid={testid}
         onFocus={() => setEditing(true)}

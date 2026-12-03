@@ -170,3 +170,124 @@ function fitCatenary(P: ArcEnds, Q: ArcEnds, rise: number): { a: number; x0: num
   if (x0 === null) return null;
   return { a, x0, c: P.y + a * Math.cosh((P.x - x0) / a) };
 }
+
+// ---------------------------------------------------------------- natureza da equação
+
+export type FnKind = 'polynomial' | 'sine' | 'exponential' | 'logarithmic' | 'cosh' | 'free';
+
+/** Parâmetros de cada natureza de função (os que a natureza não pede são ignorados). */
+export interface FnParams {
+  /** Coeficientes a0, a1, …, an do polinômio a0 + a1·x + … + an·xⁿ. */
+  coefs: number[];
+  A: number;
+  k: number;
+  phi: number;
+  c: number;
+  b: number;
+  a: number;
+  x0: number;
+  /** Equação digitada (natureza livre). */
+  text: string;
+}
+
+const term = (v: number) => (v < 0 ? `-${n(-v)}` : `+${n(v)}`);
+
+/**
+ * Equação y = f(x) a partir da natureza escolhida:
+ * - polinomial de grau n: a0 + a1·x + … + an·xⁿ;
+ * - senoidal: c + A·sin(k·x + φ);
+ * - exponencial: c + A·exp(k·x);
+ * - logarítmica: c + A·ln(k·x + b);
+ * - cosseno hiperbólico (catenária): c − a·cosh((x − x0)/a);
+ * - livre: o texto digitado.
+ */
+export function equationFrom(kind: FnKind, p: FnParams): string {
+  switch (kind) {
+    case 'polynomial': {
+      const parts = p.coefs.map((a, i) => (a === 0 ? '' : i === 0 ? term(a) : `${term(a)}*x${i > 1 ? `^${i}` : ''}`)).filter(Boolean);
+      const s = parts.join('') || '+0';
+      return s.startsWith('+') ? s.slice(1) : s;
+    }
+    case 'sine':
+      return `${n(p.c)}${term(p.A)}*sin(${n(p.k)}*x${term(p.phi)})`;
+    case 'exponential':
+      return `${n(p.c)}${term(p.A)}*exp(${n(p.k)}*x)`;
+    case 'logarithmic':
+      return `${n(p.c)}${term(p.A)}*ln(${n(p.k)}*x${term(p.b)})`;
+    case 'cosh':
+      return `${n(p.c)}${term(-p.a)}*cosh(${shifted(p.x0)}/${n(p.a)})`;
+    case 'free':
+      return p.text;
+  }
+}
+
+// ---------------------------------------------------------------- arco por tabela de coordenadas
+
+export interface TableSegment {
+  /** Pontos do trecho, da esquerda para a direita. */
+  P: ArcEnds;
+  Q: ArcEnds;
+  /** Trecho reto (sem comprimento informado) ou arco de circunferência com o comprimento dado. */
+  kind: 'straight' | 'circle';
+  /** Equação do trecho curvo. */
+  expr?: string;
+  length: number;
+}
+
+/**
+ * Trechos de um arco dado por uma tabela de pontos (x, y) e, opcionalmente, o comprimento de cada
+ * trecho até o ponto seguinte. Sem comprimento (ou igual à distância), o trecho é reto. Com
+ * comprimento maior que a distância, o trecho é um arco de circunferência com esse comprimento,
+ * ligando os dois pontos e curvado para cima. Lança Error com mensagem em pt-BR.
+ */
+export function tableSegments(rows: { x: number; y: number; len?: number | null }[]): TableSegment[] {
+  if (rows.length < 2) throw new Error('A tabela precisa de pelo menos dois pontos');
+  rows.forEach((r, i) => {
+    if (!Number.isFinite(r.x) || !Number.isFinite(r.y)) throw new Error(`Coordenadas inválidas no ponto ${i + 1}`);
+  });
+  const out: TableSegment[] = [];
+  for (let i = 0; i + 1 < rows.length; i++) {
+    const a = rows[i];
+    const b = rows[i + 1];
+    const c = Math.hypot(b.x - a.x, b.y - a.y);
+    if (c < 1e-9) throw new Error(`Os pontos ${i + 1} e ${i + 2} coincidem`);
+    const [P, Q] = a.x <= b.x ? [a, b] : [b, a];
+    const len = a.len ?? null;
+    if (len === null || !Number.isFinite(len) || Math.abs(len - c) <= 1e-9 * Math.max(1, c)) {
+      out.push({ P: { x: P.x, y: P.y }, Q: { x: Q.x, y: Q.y }, kind: 'straight', length: c });
+      continue;
+    }
+    if (len < c) throw new Error(`Trecho ${i + 1}: o comprimento (${fmtN(len)} m) não pode ser menor que a distância entre os pontos (${fmtN(c)} m)`);
+    if (Math.abs(Q.x - P.x) < 1e-9) throw new Error(`Trecho ${i + 1}: com os dois pontos na mesma vertical, o trecho curvo não é uma função y = f(x)`);
+    // ângulo central θ: c/len = sen(θ/2)/(θ/2), por bisseção em (0, 2π)
+    const ratio = c / len;
+    let lo = 1e-9;
+    let hi = 2 * Math.PI - 1e-9;
+    for (let it = 0; it < 200; it++) {
+      const mid = (lo + hi) / 2;
+      if (Math.sin(mid / 2) / (mid / 2) > ratio) lo = mid;
+      else hi = mid;
+    }
+    const theta = (lo + hi) / 2;
+    const R = len / theta;
+    // centro do lado inferior da corda (o trecho curva para cima)
+    const mx = (P.x + Q.x) / 2;
+    const my = (P.y + Q.y) / 2;
+    const ux = (Q.x - P.x) / c;
+    const uy = (Q.y - P.y) / c;
+    const nx = -uy; // normal à esquerda de P→Q (P à esquerda: aponta para cima)
+    const ny = ux;
+    const d = R * Math.cos(theta / 2);
+    const xc = mx - nx * d;
+    const yc = my - ny * d;
+    if (P.y < yc - 1e-9 || Q.y < yc - 1e-9 || P.x < xc - R || Q.x > xc + R) {
+      throw new Error(`Trecho ${i + 1}: com esse comprimento o trecho curvo passaria da vertical (não é y = f(x)); diminua o comprimento`);
+    }
+    out.push({ P: { x: P.x, y: P.y }, Q: { x: Q.x, y: Q.y }, kind: 'circle', expr: `${plus(yc)}sqrt(${n(R * R)}-${shifted(xc)}^2)`, length: len });
+  }
+  return out;
+}
+
+function fmtN(v: number): string {
+  return String(Number(v.toPrecision(4))).replace('.', ',');
+}

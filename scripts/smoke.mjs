@@ -203,6 +203,39 @@ await page.click('[data-testid=issues-toggle]');
 check((await count('[data-testid=issues-list] .issue')) >= 1, 'avisos listados a partir da barra de status');
 await page.keyboard.press('Escape');
 
+// arcos por tabela de coordenadas, por natureza da equação e linha de pressões (funicular)
+{
+  const fill = async (id, v) => {
+    await page.fill(`[data-testid=${id}]`, v);
+    await page.keyboard.press('Tab');
+  };
+  const fresh = async () => {
+    await page.click('[data-testid=file-new]');
+    if (await count('[data-testid=confirm]')) await page.click('[data-testid=confirm-yes]');
+    await page.click('[data-testid=tool-arc]');
+  };
+  await fresh();
+  await page.selectOption('[data-testid=arc-mode]', 'table');
+  await fill('row-len-0', '3,5');
+  await page.click('[data-testid=arc-submit]');
+  check((await count('[data-member]')) === 2 && (await count('[data-node]')) === 3, 'arco por tabela: um trecho curvo (comprimento informado) e um reto');
+  await fresh();
+  await page.selectOption('[data-testid=arc-mode]', 'free');
+  await page.selectOption('[data-testid=arc-fn-kind]', 'sine');
+  await fill('arc-fxi', '0');
+  await fill('arc-fxj', '6');
+  await page.click('[data-testid=arc-submit]');
+  check((await count('[data-member]')) === 1, 'arco por equação senoidal (natureza da função)');
+  await fresh();
+  await page.selectOption('[data-testid=arc-mode]', 'funicular');
+  for (const [id, v] of [['arc-xi', '0'], ['arc-yi', '0'], ['arc-xj', '12'], ['arc-yj', '0'], ['arc-rise', '3']]) await fill(id, v);
+  await page.click('[data-testid=fun-add-point]');
+  await fill('fun-px-0', '4');
+  await fill('fun-pp-0', '40');
+  await page.click('[data-testid=arc-submit]');
+  check((await status()) === 'Análise concluída' && (await count('[data-member]')) === 2, 'linha de pressões: arco funicular gerado, com apoios, cargas e nó na força concentrada');
+}
+
 // explicações em janela suspensa: passar o mouse no ⓘ abre a explicação
 await openExample('viga-biapoiada');
 await page.click('[data-testid=tree-support-n1]');

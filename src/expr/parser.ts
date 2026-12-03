@@ -80,7 +80,7 @@ function tokenize(src: string): Tok[] {
       i += m[0].length;
       continue;
     }
-    if ('+-*/^()'.includes(ch)) {
+    if ('+-*/^();'.includes(ch)) {
       toks.push({ t: 'op', v: ch, pos: i });
       i++;
       continue;
@@ -169,6 +169,37 @@ class Parser {
     return base;
   }
 
+  /** Número com sinal opcional (dados da tabela). */
+  private signedNumber(): number {
+    let sign = 1;
+    if (this.isOp('-') || this.isOp('+')) sign = (this.next() as { v: string }).v === '-' ? -1 : 1;
+    const t = this.next();
+    if (t.t !== 'num') throw new ParseError(`Esperava um número na posição ${t.pos + 1}`, t.pos);
+    return sign * t.v;
+  }
+
+  /**
+   * tabela(arg; x0 y0; x1 y1; …): curva suave (spline cúbica natural) pelos pontos dados, avaliada
+   * em arg. As abscissas precisam ser crescentes. Gerada, por exemplo, pelo arco funicular.
+   */
+  private table(pos: number): Fn {
+    if (!this.isOp('(')) throw new ParseError('A função tabela precisa de parênteses: tabela(x; x0 y0; x1 y1; …)', this.peek().pos);
+    this.next();
+    const arg = this.expr();
+    const xs: number[] = [];
+    const ys: number[] = [];
+    while (this.isOp(';')) {
+      this.next();
+      xs.push(this.signedNumber());
+      ys.push(this.signedNumber());
+    }
+    this.expectClose(pos);
+    if (xs.length < 2) throw new ParseError('A tabela precisa de pelo menos dois pontos', pos);
+    for (let i = 1; i < xs.length; i++) if (!(xs[i] > xs[i - 1])) throw new ParseError('As abscissas da tabela precisam ser crescentes', pos);
+    const spline = naturalSpline(xs, ys);
+    return (x) => spline(arg(x));
+  }
+
   private atom(): Fn {
     const t = this.next();
     if (t.t === 'num') {
@@ -181,6 +212,7 @@ class Parser {
         const v = CONSTS[t.v];
         return () => v;
       }
+      if (t.v === 'tabela') return this.table(t.pos);
       if (Object.prototype.hasOwnProperty.call(FUNCS, t.v)) {
         const f = FUNCS[t.v];
         if (!this.isOp('(')) {
@@ -254,4 +286,48 @@ export function substituteX(src: string, replacement: string): string {
     }
   }
   return out + src.slice(last);
+}
+
+/** Spline cúbica natural pelos pontos (xs crescentes); fora do intervalo devolve NaN (com folga de arredondamento). */
+export function naturalSpline(xs: number[], ys: number[]): (x: number) => number {
+  const n = xs.length;
+  const h = xs.slice(1).map((x, i) => x - xs[i]);
+  const m = new Array<number>(n).fill(0); // segundas derivadas
+  if (n > 2) {
+    // sistema tridiagonal para m[1..n-2]
+    const a = new Array<number>(n).fill(0);
+    const b = new Array<number>(n).fill(0);
+    const c = new Array<number>(n).fill(0);
+    const d = new Array<number>(n).fill(0);
+    for (let i = 1; i < n - 1; i++) {
+      a[i] = h[i - 1];
+      b[i] = 2 * (h[i - 1] + h[i]);
+      c[i] = h[i];
+      d[i] = 6 * ((ys[i + 1] - ys[i]) / h[i] - (ys[i] - ys[i - 1]) / h[i - 1]);
+    }
+    for (let i = 2; i < n - 1; i++) {
+      const w = a[i] / b[i - 1];
+      b[i] -= w * c[i - 1];
+      d[i] -= w * d[i - 1];
+    }
+    m[n - 2] = d[n - 2] / b[n - 2];
+    for (let i = n - 3; i >= 1; i--) m[i] = (d[i] - c[i] * m[i + 1]) / b[i];
+  }
+  const span = xs[n - 1] - xs[0];
+  const tol = 1e-9 * Math.max(1, Math.abs(span));
+  return (x: number) => {
+    if (!(x >= xs[0] - tol && x <= xs[n - 1] + tol)) return NaN;
+    let lo = 0;
+    let hi = n - 2;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (xs[mid] <= x) lo = mid;
+      else hi = mid - 1;
+    }
+    const i = lo;
+    const t1 = xs[i + 1] - x;
+    const t0 = x - xs[i];
+    const hi_ = h[i];
+    return (m[i] * t1 ** 3 + m[i + 1] * t0 ** 3) / (6 * hi_) + (ys[i] / hi_ - (m[i] * hi_) / 6) * t1 + (ys[i + 1] / hi_ - (m[i + 1] * hi_) / 6) * t0;
+  };
 }

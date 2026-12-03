@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import type { Issue, Model } from '../model/types';
-import { addArc, addArcBetween, deleteMember, deleteNode, duplicate, emptyModel, placeNode, setNodeHinge, suggestOffset } from '../model/ops';
+import { addArc, addArcBetween, addArcFromTable, addFunicularArch, deleteMember, deleteNode, duplicate, emptyModel, placeNode, setNodeHinge, suggestOffset } from '../model/ops';
 import { parseModel, serialize } from '../model/io';
 import { examples } from '../model/examples';
 import { analyze, type Analysis } from '../solver/analyze';
@@ -12,7 +12,7 @@ import { NodePanel } from './panels/NodePanel';
 import { MemberPanel } from './panels/MemberPanel';
 import { SectionsPanel } from './panels/SectionsPanel';
 import { ModelTree, type Panel } from './ModelTree';
-import { NewArcForm, defaultDraft, draftPreview, pickPoint, type ArcDraft } from './panels/ArcForm';
+import { NewArcForm, defaultDraft, draftExpr, draftPreview, pickPoint, type ArcDraft } from './panels/ArcForm';
 import { type Pt } from './geometry';
 import { pngBlob, stationsCsv } from './export';
 import { saveFile, warmUpSaver } from './saver';
@@ -211,7 +211,7 @@ export default function App() {
   };
 
   const nodeCoords = state.tool === 'node' && state.nodeMode === 'coords';
-  const arcPicking = state.tool === 'arc' && draft.mode === 'nodes';
+  const arcPicking = state.tool === 'arc' && draft.mode !== 'free';
 
   // atalhos de teclado
   const stateRef = useRef(state);
@@ -310,9 +310,14 @@ export default function App() {
           const r =
             d.mode === 'nodes'
               ? addArcBetween(model, { pi: d.pi!, pj: d.pj!, shape: d.shape, rise: d.rise, nSeg: d.nSeg, sectionId: d.sectionId })
-              : addArc(model, { expr: d.expr, xi: d.xi, xj: d.xj, nSeg: d.nSeg, sectionId: d.sectionId });
+              : d.mode === 'table'
+                ? addArcFromTable(model, { rows: d.rows.map((q) => ({ x: q.x, y: q.y, len: Number.isFinite(q.len) ? q.len : null })), nSeg: d.nSeg, sectionId: d.sectionId })
+                : d.mode === 'funicular'
+                  ? addFunicularArch(model, { pi: d.pi!, pj: d.pj!, rise: d.rise, loads: d.fun, nSeg: d.nSeg, sectionId: d.sectionId, applyLoads: d.fun.applyLoads, pinSupports: d.fun.pinSupports })
+                  : addArc(model, { expr: draftExpr(d), xi: d.xi, xj: d.xj, nSeg: d.nSeg, sectionId: d.sectionId });
           if ('error' in r) return r.error;
-          dispatch({ type: 'apply', fn: () => r.model, select: { kind: 'member', id: r.id } });
+          const ids = 'ids' in r ? r.ids : [r.id];
+          dispatch({ type: 'apply', fn: () => r.model, select: { nodes: [], members: ids } });
           dispatch({ type: 'setTool', tool: 'select' });
           setDraft({ ...d, pi: null, pj: null });
           return null;
@@ -410,9 +415,11 @@ export default function App() {
   }
 
   const pick = arcPicking ? (p: Pt) => setDraft((d) => pickPoint(d, p)) : nodeCoords ? (p: Pt) => setCoordPt(p) : undefined;
-  const marks = arcPicking ? [draft.pi, draft.pj].filter((p): p is Pt => !!p) : nodeCoords ? [coordPt] : undefined;
+  const marks = arcPicking ? (draft.mode === 'table' ? draft.rows.map((q) => ({ x: q.x, y: q.y })) : [draft.pi, draft.pj].filter((p): p is Pt => !!p)) : nodeCoords ? [coordPt] : undefined;
   const hintText = arcPicking
-    ? draft.pi && Number.isFinite(draft.pi.x) && !draft.pj
+    ? draft.mode === 'table'
+      ? 'Clique para acrescentar um ponto à tabela · Esc fecha'
+      : draft.pi && Number.isFinite(draft.pi.x) && !draft.pj
       ? 'Clique no nó final do arco · Esc fecha'
       : 'Clique no nó inicial do arco · Esc fecha'
     : nodeCoords

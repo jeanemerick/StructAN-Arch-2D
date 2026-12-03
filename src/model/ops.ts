@@ -1,5 +1,6 @@
 import type { Arc, ArcGen, ArcShape, DistLoad, Id, Member, MemberBase, Model, NodalLoad, Node, Section, Support } from './types';
-import { arcBetween } from './presets';
+import { arcBetween, tableSegments } from './presets';
+import { funicularArch, type FunicularLoads } from './funicular';
 import { substituteX } from '../expr/parser';
 import { compileArcCurve, NSEG_MAX, NSEG_MIN } from './curve';
 
@@ -768,4 +769,94 @@ export function suggestOffset(m: Model, sel: IdSelection, grid: number): { dx: n
   const step = grid > 0 ? grid : 0.5;
   const raw = mMaxX - sMinX + g;
   return { dx: Number((Math.ceil(raw / step) * step).toPrecision(12)), dy: 0 };
+}
+
+/**
+ * Arco (ou poligonal) a partir de uma tabela de coordenadas: um nó em cada ponto; trecho sem
+ * comprimento informado vira barra reta; trecho com comprimento maior que a distância vira arco de
+ * circunferência com esse comprimento (ver tableSegments). Os nós se ligam ao que já existir.
+ */
+export function addArcFromTable(
+  m: Model,
+  a: { rows: { x: number; y: number; len?: number | null }[]; nSeg: number; sectionId: Id },
+): { model: Model; ids: Id[] } | { error: string } {
+  let segs;
+  try {
+    segs = tableSegments(a.rows);
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  const curved = segs.some((s) => s.kind === 'circle');
+  if (curved) {
+    const err = checkNSeg(a.nSeg);
+    if (err) return { error: err };
+  }
+  let out = m;
+  const before = new Set(m.members.map((k) => k.id));
+  for (const s of segs) {
+    if (s.kind === 'straight') {
+      const p = placeNode(out, s.P.x, s.P.y);
+      const q = placeNode(p.model, s.Q.x, s.Q.y);
+      if (p.id === q.id) continue;
+      const dup = q.model.members.some((k) => k.kind === 'bar' && ((k.ni === p.id && k.nj === q.id) || (k.ni === q.id && k.nj === p.id)));
+      out = dup ? q.model : addBar(q.model, p.id, q.id, a.sectionId).model;
+    } else {
+      const r = addArc(out, { expr: s.expr!, xi: s.P.x, xj: s.Q.x, nSeg: a.nSeg, sectionId: a.sectionId });
+      if ('error' in r) return { error: r.error };
+      out = r.model;
+    }
+  }
+  return { model: out, ids: out.members.filter((k) => !before.has(k.id)).map((k) => k.id) };
+}
+
+/**
+ * Arco funicular (linha de pressões) entre os pontos A e B para as cargas dadas (ver
+ * funicular.ts). Com `applyLoads`, as mesmas cargas são aplicadas ao arco criado (carga por
+ * projeção, peso próprio por comprimento e forças concentradas nos nós inseridos nesses pontos);
+ * com `pinSupports`, as nascenças recebem apoios de 2º gênero.
+ */
+export function addFunicularArch(
+  m: Model,
+  a: { pi: { x: number; y: number }; pj: { x: number; y: number }; rise: number; loads: FunicularLoads; nSeg: number; sectionId: Id; applyLoads: boolean; pinSupports: boolean },
+): { model: Model; ids: Id[]; H: number } | { error: string } {
+  let f;
+  try {
+    f = funicularArch(a.pi, a.pj, a.rise, a.loads);
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  const r = addArc(m, { expr: f.expr, xi: f.xi, xj: f.xj, nSeg: a.nSeg, sectionId: a.sectionId });
+  if ('error' in r) return { error: r.error };
+  let out = r.model;
+  const arc = out.members.find((k) => k.id === r.id)!;
+  const A = arc.ni;
+  const B = arc.nj;
+  if (a.applyLoads) {
+    const loads: DistLoad[] = [];
+    if (a.loads.qi || a.loads.qj) loads.push({ dir: 'globalY', ref: 'projection', qi: -a.loads.qi, qj: -a.loads.qj });
+    if (a.loads.g) loads.push({ dir: 'globalY', ref: 'length', qi: -a.loads.g, qj: -a.loads.g });
+    out = updateMember(out, r.id, { loads });
+  }
+  const before = new Set(m.members.map((k) => k.id));
+  for (const p of a.loads.points.filter((q) => q.P)) {
+    const piece = out.members.find((k) => {
+      if (before.has(k.id) || k.kind !== 'arc') return false;
+      const ni = out.nodes.find((q) => q.id === k.ni)!;
+      const nj = out.nodes.find((q) => q.id === k.nj)!;
+      return p.x > ni.x && p.x < nj.x;
+    });
+    if (!piece) continue;
+    const s = splitMember(out, piece.id, p.x);
+    out = s.model;
+    if (a.applyLoads) {
+      const node = out.nodes.find((q) => q.id === s.nodeId)!;
+      const l = node.load ?? { fx: 0, fy: 0, mz: 0 };
+      out = setNodalLoad(out, s.nodeId, { ...l, fy: l.fy - p.P });
+    }
+  }
+  if (a.pinSupports) {
+    out = setSupport(out, A, { rx: true, ry: true, rz: false });
+    out = setSupport(out, B, { rx: true, ry: true, rz: false });
+  }
+  return { model: out, ids: out.members.filter((k) => !before.has(k.id)).map((k) => k.id), H: f.H };
 }
