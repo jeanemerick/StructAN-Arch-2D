@@ -17,7 +17,7 @@ function sectionProblem(sec: Section, behavior: Behavior, memberId: string): str
   const needEI = behavior !== 'axial';
   const okEA = !needEA || EA > 0;
   const okEI = !needEI || EI > 0;
-  const forWhat = behavior === 'axial' ? ` (a barra ${memberId} é de treliça)` : behavior === 'bending' ? ` (a barra ${memberId} é inextensívellexão)` : '';
+  const forWhat = behavior === 'axial' ? ` (a barra ${memberId} é de treliça)` : behavior === 'bending' ? ` (a barra ${memberId} é inextensível)` : '';
   if (sec.shape.kind === 'direct') {
     if (okEA && okEI) return null;
     const what = needEA && needEI ? 'EA e EI positivos' : needEA ? 'EA positivo' : 'EI positivo';

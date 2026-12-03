@@ -298,6 +298,8 @@ export default function App() {
     }
   };
 
+  const modelNow = useRef(model);
+  modelNow.current = model;
   // a LI calculada vale para o modelo em que foi calculada
   useEffect(() => {
     setInfLi(null);
@@ -314,9 +316,15 @@ export default function App() {
     setInfBusy(true);
     setInfError(null);
     // deixa o botão mostrar "Calculando…" antes do cálculo
+    const asked = model;
     setTimeout(() => {
       try {
-        const res = influenceLine(model, r.effect, r.path, infSetup.divisions);
+        const res = influenceLine(asked, r.effect, r.path, infSetup.divisions);
+        // o modelo mudou enquanto calculava: o resultado não vale mais
+        if (modelNow.current !== asked) {
+          setInfBusy(false);
+          return;
+        }
         if (res.ok) {
           setInfLi(res.li);
           setFitKey((k) => k + 1);
@@ -455,7 +463,7 @@ export default function App() {
         setSetup={(s) => {
           // outro efeito, caminho ou número de posições: a LI desenhada deixa de valer
           const k = (q: InfluenceSetup) => JSON.stringify([q.kind, q.nodeId, q.dir, q.memberId, q.pos, q.effort, q.path, q.divisions]);
-          if (k(s) !== k(effectiveSetup(model, infSetup))) {
+          if (k(effectiveSetup(model, s)) !== k(effectiveSetup(model, infSetup))) {
             setInfLi(null);
             setInfError(null);
           }

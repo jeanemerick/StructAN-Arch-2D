@@ -825,33 +825,58 @@ export function addFunicularArch(
   } catch (e) {
     return { error: (e as Error).message };
   }
+  const before = new Set(m.members.map((k) => k.id));
   const r = addArc(m, { expr: f.expr, xi: f.xi, xj: f.xj, nSeg: a.nSeg, sectionId: a.sectionId });
   if ('error' in r) return { error: r.error };
   let out = r.model;
-  const arc = out.members.find((k) => k.id === r.id)!;
-  const A = arc.ni;
-  const B = arc.nj;
+  // o arco pode ter sido dividido em nós que já existiam: as nascenças e os trechos vêm das coordenadas
+  const pieces = () => out.members.filter((k) => !before.has(k.id) && k.kind === 'arc');
+  const nodeAtX = (x: number) => {
+    for (const k of pieces())
+      for (const id of [k.ni, k.nj]) {
+        const n = out.nodes.find((q) => q.id === id)!;
+        if (Math.abs(n.x - x) < 1e-6) return n;
+      }
+    return undefined;
+  };
+  const A = nodeAtX(f.xi)!.id;
+  const B = nodeAtX(f.xj)!.id;
   if (a.applyLoads) {
-    const loads: DistLoad[] = [];
-    if (a.loads.qi || a.loads.qj) loads.push({ dir: 'globalY', ref: 'projection', qi: -a.loads.qi, qj: -a.loads.qj });
-    if (a.loads.g) loads.push({ dir: 'globalY', ref: 'length', qi: -a.loads.g, qj: -a.loads.g });
-    out = updateMember(out, r.id, { loads });
+    // carga por projeção linear de A a B (qi em pi, qj em pj), repartida pelos trechos
+    const [qL, qR] = a.pi.x <= a.pj.x ? [a.loads.qi, a.loads.qj] : [a.loads.qj, a.loads.qi];
+    const qAt = (x: number) => qL + ((qR - qL) * (x - f.xi)) / (f.xj - f.xi);
+    for (const k of pieces()) {
+      const x0 = out.nodes.find((q) => q.id === k.ni)!.x;
+      const x1 = out.nodes.find((q) => q.id === k.nj)!.x;
+      const loads: DistLoad[] = [];
+      if (qL || qR) loads.push({ dir: 'globalY', ref: 'projection', qi: -qAt(x0), qj: -qAt(x1) });
+      if (a.loads.g) loads.push({ dir: 'globalY', ref: 'length', qi: -a.loads.g, qj: -a.loads.g });
+      out = updateMember(out, k.id, { loads });
+    }
   }
-  const before = new Set(m.members.map((k) => k.id));
+  // forças concentradas (as de mesma abscissa somadas), cada uma num nó do arco
+  const byX = new Map<number, number>();
   for (const p of a.loads.points.filter((q) => q.P)) {
-    const piece = out.members.find((k) => {
-      if (before.has(k.id) || k.kind !== 'arc') return false;
-      const ni = out.nodes.find((q) => q.id === k.ni)!;
-      const nj = out.nodes.find((q) => q.id === k.nj)!;
-      return p.x > ni.x && p.x < nj.x;
-    });
-    if (!piece) continue;
-    const s = splitMember(out, piece.id, p.x);
-    out = s.model;
+    const key = [...byX.keys()].find((x) => Math.abs(x - p.x) < 1e-6) ?? p.x;
+    byX.set(key, (byX.get(key) ?? 0) + p.P);
+  }
+  for (const [x, P] of byX) {
+    let id = nodeAtX(x)?.id;
+    if (!id) {
+      const piece = pieces().find((k) => {
+        const ni = out.nodes.find((q) => q.id === k.ni)!;
+        const nj = out.nodes.find((q) => q.id === k.nj)!;
+        return x > ni.x && x < nj.x;
+      });
+      if (!piece) continue;
+      const s = splitMember(out, piece.id, x);
+      out = s.model;
+      id = s.nodeId;
+    }
     if (a.applyLoads) {
-      const node = out.nodes.find((q) => q.id === s.nodeId)!;
+      const node = out.nodes.find((q) => q.id === id)!;
       const l = node.load ?? { fx: 0, fy: 0, mz: 0 };
-      out = setNodalLoad(out, s.nodeId, { ...l, fy: l.fy - p.P });
+      out = setNodalLoad(out, id, { ...l, fy: l.fy - P });
     }
   }
   if (a.pinSupports) {

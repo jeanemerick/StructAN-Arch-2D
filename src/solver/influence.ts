@@ -66,11 +66,24 @@ function pointAt(m: Model, id: Id, t: number): { x: number; y: number } {
   return { x, y: c.ok ? c.fn(x) : a.y + (b.y - a.y) * t };
 }
 
+/** Posição a menos disso (m) de uma ponta vai para o nó da ponta: um nó novo tão perto colidiria com ele. */
+const END_TOL = 0.002;
+
+/** 0 ou 1 quando o ponto t do membro cai junto de uma das pontas; senão, t. */
+function snapEnd(m: Model, id: Id, t: number): number {
+  const { a, b } = memberRange(m, id);
+  const p = pointAt(m, id, t);
+  if (t <= 1e-9 || Math.hypot(p.x - a.x, p.y - a.y) < END_TOL) return 0;
+  if (t >= 1 - 1e-9 || Math.hypot(p.x - b.x, p.y - b.y) < END_TOL) return 1;
+  return t;
+}
+
 /** Insere um nó no membro no parâmetro t; devolve o modelo e o nó (ou o nó da ponta). */
-function nodeAt(m: Model, id: Id, t: number): { model: Model; node: Id; pieces: [Id, Id] | null } {
+function nodeAt(m: Model, id: Id, t0: number): { model: Model; node: Id; pieces: [Id, Id] | null } {
   const { k, a, b } = memberRange(m, id);
-  if (t <= 1e-9) return { model: m, node: k.ni, pieces: null };
-  if (t >= 1 - 1e-9) return { model: m, node: k.nj, pieces: null };
+  const t = snapEnd(m, id, t0);
+  if (t === 0) return { model: m, node: k.ni, pieces: null };
+  if (t === 1) return { model: m, node: k.nj, pieces: null };
   const at = k.kind === 'bar' ? t : a.x + (b.x - a.x) * t;
   const before = new Set(m.members.map((q) => q.id));
   const s = splitMember(m, id, at);
@@ -83,29 +96,50 @@ function effectUnit(e: Effect): string {
   return e.effort === 'M' ? 'kN·m/kN' : 'kN/kN';
 }
 
+const withLoads = (m: Model, loads: Map<Id, number>): Model => ({
+  ...m,
+  nodes: m.nodes.map((n) => (loads.has(n.id) ? { ...n, load: { fx: 0, fy: -loads.get(n.id)!, mz: 0 } } : n)),
+});
+
 /**
  * Linha de influência do efeito ao longo do caminho (barras e arcos por onde passa a carga
  * móvel), com `perMember` trechos por membro.
+ *
+ * Numa barra de treliça a força vai para os dois nós dela na proporção da posição (como num
+ * tabuleiro apoiado nos nós), pois um nó no meio de uma barra só axial não teria equilíbrio
+ * transversal. Onde o caminho tem um vão sem barra, a LI é nula.
  */
 export function influenceLine(model: Model, effect: Effect, path: Id[], perMember = 24): { ok: true; li: InfluenceLine } | { ok: false; error: string } {
   if (path.length === 0) return { ok: false, error: 'Escolha ao menos uma barra ou arco para o caminho da carga móvel' };
+  for (const id of path) {
+    if (!model.members.some((k) => k.id === id)) return { ok: false, error: `O caminho tem um elemento que não existe mais (${id})` };
+    const { a, b } = memberRange(model, id);
+    if (Math.abs(b.x - a.x) < 1e-6) return { ok: false, error: `A barra ${id} é vertical: o caminho da carga móvel só passa por barras e arcos que avançam em x` };
+  }
   let base = bare(model);
-  // seção: um nó permanente no ponto, para ler o efeito do lado esquerdo
+  // seção: um nó permanente no ponto, para ler o efeito do lado esquerdo (numa barra de treliça,
+  // N é o mesmo em toda a barra e não há corte)
   let leftPiece: Id | null = null;
   let leftAtStart = false;
+  let axialSection = false;
+  const sectionPieces = new Set<Id>();
   if (effect.kind === 'section') {
     const k = base.members.find((q) => q.id === effect.memberId);
     if (!k) return { ok: false, error: 'Escolha a barra da seção' };
     const { a, b } = memberRange(base, k.id);
-    const t = k.kind === 'bar' ? effect.at : (effect.at - a.x) / (b.x - a.x);
-    if (!(t >= 0 && t <= 1)) return { ok: false, error: 'A posição da seção está fora da barra' };
-    if (t <= 1e-9) {
-      leftPiece = k.id;
-      leftAtStart = true;
-    } else {
-      const s = nodeAt(base, k.id, t);
-      base = s.model;
-      leftPiece = s.pieces ? s.pieces[0] : k.id;
+    const t0 = k.kind === 'bar' ? effect.at : (effect.at - a.x) / (b.x - a.x);
+    if (!(t0 >= -1e-9 && t0 <= 1 + 1e-9)) return { ok: false, error: 'A posição da seção está fora da barra' };
+    sectionPieces.add(k.id);
+    leftPiece = k.id;
+    axialSection = k.behavior === 'axial';
+    if (!axialSection) {
+      const t = snapEnd(base, k.id, Math.min(1, Math.max(0, t0)));
+      if (t === 0) leftAtStart = true;
+      else if (t < 1) {
+        const s = nodeAt(base, k.id, t);
+        base = s.model;
+        if (s.pieces) sectionPieces.add(s.pieces[1]);
+      }
     }
   } else {
     const n = model.nodes.find((q) => q.id === effect.nodeId);
@@ -115,7 +149,7 @@ export function influenceLine(model: Model, effect: Effect, path: Id[], perMembe
   const pathNow = new Set<Id>();
   for (const id of path) {
     pathNow.add(id);
-    if (effect.kind === 'section' && id === effect.memberId) for (const q of base.members) if (!model.members.some((o) => o.id === q.id)) pathNow.add(q.id);
+    if (effect.kind === 'section' && id === effect.memberId) for (const q of sectionPieces) pathNow.add(q);
   }
   const ranges = [...pathNow].map((id) => {
     const { a, b } = memberRange(base, id);
@@ -136,27 +170,49 @@ export function influenceLine(model: Model, effect: Effect, path: Id[], perMembe
     return p[effect.effort];
   };
   const pts: (InfluencePoint & { ord: number })[] = [];
-  const cutNode = effect.kind === 'section' ? (() => {
-    const k = base.members.find((q) => q.id === leftPiece)!;
-    return leftAtStart ? k.ni : k.nj;
-  })() : null;
+  const cutNode =
+    effect.kind === 'section' && !axialSection
+      ? (() => {
+          const k = base.members.find((q) => q.id === leftPiece)!;
+          return leftAtStart ? k.ni : k.nj;
+        })()
+      : null;
   for (const id of pathNow) {
     const k = base.members.find((q) => q.id === id)!;
     const ts = Array.from({ length: perMember + 1 }, (_, i) => i / perMember);
     for (const t of ts) {
-      const s = nodeAt(base, id, t);
-      const m = { ...s.model, nodes: s.model.nodes.map((n) => (n.id === s.node ? { ...n, load: { fx: 0, fy: -1, mz: 0 } } : n)) };
+      let m: Model;
+      let node: Id | null = null;
+      let pieces: [Id, Id] | null = null;
+      if (k.behavior === 'axial') {
+        // treliça: a força vai para os nós da barra
+        const te = snapEnd(base, id, t);
+        const loads = new Map<Id, number>();
+        if (te === 0) loads.set(k.ni, 1);
+        else if (te === 1) loads.set(k.nj, 1);
+        else {
+          loads.set(k.ni, 1 - te);
+          loads.set(k.nj, te);
+        }
+        m = withLoads(base, loads);
+        node = loads.size === 1 ? [...loads.keys()][0] : null;
+      } else {
+        const s = nodeAt(base, id, t);
+        m = withLoads(s.model, new Map([[s.node, 1]]));
+        node = s.node;
+        pieces = s.pieces;
+      }
       const res = analyze(m);
       if (!res.ok) return { ok: false, error: res.issues[0]?.message ?? 'Estrutura instável' };
       const p = pointAt(base, id, t);
       // se a força caiu no próprio trecho da seção, a ponta que chega à seção pode ter ido para o
       // segundo pedaço
-      const piece = id === leftPiece && s.pieces && !leftAtStart ? s.pieces[1] : leftPiece!;
+      const piece = id === leftPiece && pieces && !leftAtStart ? pieces[1] : leftPiece!;
       const value = read(m, res, piece);
-      if (effect.kind === 'section' && s.node === cutNode && effect.effort !== 'M') {
-        // força exatamente na seção: N e Q saltam. Passando a força do trecho depois do corte para o
-        // trecho antes dele, a força que um trecho faz no outro muda de (0, +1) kN; nos eixos da seção,
-        // ΔN = ty e ΔQ = −tx.
+      if (cutNode && node === cutNode && sectionPieces.has(id) && effect.kind === 'section' && effect.effort !== 'M') {
+        // força exatamente na seção, chegando pelo próprio elemento da seção: N e Q saltam.
+        // Passando a força do trecho depois do corte para o trecho antes dele, a força que um
+        // trecho faz no outro muda de (0, +1) kN; nos eixos da seção, ΔN = ty e ΔQ = −tx.
         const st = memberStations(m, res, piece, 2);
         const c = leftAtStart ? st[0] : st[st.length - 1];
         const delta = effect.effort === 'N' ? c.ty : -c.tx;
@@ -179,6 +235,22 @@ export function influenceLine(model: Model, effect: Effect, path: Id[], perMembe
     // pontos repetidos da seção (pontas dos dois trechos): mantém só o par de limites
     if (out.length >= 2 && Math.abs(out[out.length - 2].x - p.x) < 1e-9 && Math.abs(last.x - p.x) < 1e-9) continue;
     out.push(p);
+  }
+  // vãos do caminho sem barra: a força não passa ali, a LI cai a zero nas bordas
+  const merged: { x0: number; x1: number }[] = [];
+  for (const r of [...ranges].sort((p, q) => p.x0 - q.x0)) {
+    const last = merged[merged.length - 1];
+    if (last && r.x0 - last.x1 <= 1e-6) last.x1 = Math.max(last.x1, r.x1);
+    else merged.push({ x0: r.x0, x1: r.x1 });
+  }
+  for (let g = 0; g + 1 < merged.length; g++) {
+    const e = merged[g].x1;
+    const s0 = merged[g + 1].x0;
+    let i = -1;
+    for (let j = 0; j < out.length; j++) if (Math.abs(out[j].x - e) < 1e-6) i = j;
+    if (i >= 0 && Math.abs(out[i].value) > 1e-12) out.splice(i + 1, 0, { ...out[i], value: 0 });
+    const j = out.findIndex((q) => Math.abs(q.x - s0) < 1e-6);
+    if (j >= 0 && Math.abs(out[j].value) > 1e-12) out.splice(j, 0, { ...out[j], value: 0 });
   }
   return { ok: true, li: { effect, points: out, unit: effectUnit(effect) } };
 }
@@ -293,6 +365,7 @@ export function defaultPath(m: Model): Id[] {
     .filter((c) => c.x1 - c.x0 > 1e-6)
     .sort((p, q) => q.ym - p.ym || p.x0 - q.x0);
   const chosen: typeof cand = [];
+  // a carga móvel anda por um tabuleiro contínuo: entre os mais altos, só os que não se sobrepõem
   for (const c of cand) if (chosen.every((o) => Math.min(o.x1, c.x1) - Math.max(o.x0, c.x0) <= 1e-6)) chosen.push(c);
   return chosen.sort((p, q) => p.x0 - q.x0).map((c) => c.id);
 }

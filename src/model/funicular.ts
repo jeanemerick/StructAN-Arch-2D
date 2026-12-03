@@ -40,6 +40,8 @@ const sg = (v: number) => (v < 0 ? `-${n(-v)}` : `+${n(v)}`);
  */
 export function funicularArch(A: { x: number; y: number }, B: { x: number; y: number }, rise: number, loads: FunicularLoads): FunicularResult {
   const [P, Q] = A.x <= B.x ? [A, B] : [B, A];
+  // qi e qj valem em A e em B; o cálculo corre da esquerda para a direita
+  if (A.x > B.x) loads = { ...loads, qi: loads.qj, qj: loads.qi };
   const L = Q.x - P.x;
   if (!(L > 1e-9)) throw new Error('As nascenças precisam ter abscissas diferentes');
   if (!(rise > 0)) throw new Error('A altura do arco deve ser positiva');

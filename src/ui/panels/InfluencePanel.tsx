@@ -106,7 +106,8 @@ const memberText = (m: Model, id: Id) => {
 
 export function InfluencePanel({ model, setup, setSetup, li, env, error, busy, onCalc }: Props) {
   const s = effectiveSetup(model, setup);
-  const set = (p: Partial<InfluenceSetup>) => setSetup({ ...s, ...p });
+  // guarda as escolhas valendo, menos o caminho: o padrão (null) continua acompanhando o modelo
+  const set = (p: Partial<InfluenceSetup>) => setSetup({ ...s, path: setup.path, ...p });
   const supports = model.nodes.filter((n) => n.support && supportDirs(model, n.id).length > 0);
   const e = s.memberId ? memberEnds(model, s.memberId) : null;
   const path = new Set(s.path ?? []);

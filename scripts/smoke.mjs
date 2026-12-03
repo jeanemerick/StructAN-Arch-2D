@@ -244,6 +244,31 @@ check((await count('[data-testid=info-pop]')) === 1, 'explicação abre ao passa
 await page.mouse.move(700, 400);
 check((await count('[data-testid=info-pop]')) === 0, 'explicação fecha ao sair');
 
+// no celular, tocar no ⓘ abre a explicação (e tocar de novo fecha)
+{
+  const touch = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await touch.goto(url);
+  await touch.waitForSelector('[data-testid=status]');
+  await touch.click('[data-testid=tree-influence]');
+  const btn = touch.locator('[data-testid=influence-panel] .with-info .info-btn').first();
+  await btn.scrollIntoViewIfNeeded();
+  await btn.tap();
+  const opened = await touch.locator('[data-testid=info-pop]').count();
+  await touch.waitForTimeout(500);
+  await btn.tap();
+  const closed = await touch.locator('[data-testid=info-pop]').count();
+  check(opened === 1 && closed === 0, `celular: tocar no ⓘ abre (${opened}) e tocar de novo fecha (${closed})`);
+  await touch.close();
+}
+await page.click('[data-testid=help-open]').catch(() => {});
+await page.keyboard.press('Escape');
+// clique no ⓘ (sem passar o mouse antes) também abre
+await openExample('viga-biapoiada');
+await page.click('[data-testid=tree-support-n1]');
+await page.click('[data-testid=node-panel] .with-info .info-btn');
+check((await count('[data-testid=info-pop]')) === 1, 'clique no ⓘ abre a explicação');
+await page.mouse.move(700, 400);
+
 // árvore do modelo à esquerda: um clique seleciona e abre o editor; Seções abre as seções
 await openExample('portico-duas-aguas-tirantes');
 await page.click('[data-testid=tree-bar-m7]');

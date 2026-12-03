@@ -103,9 +103,12 @@ export function Info({ text, testid }: { text: ReactNode; testid?: string }) {
   const [pos, setPos] = useState<{ left: number; top: number; above: boolean } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const id = useId();
+  // hora em que abriu: o clique (ou toque) que vem logo depois do hover ou do foco não a fecha
+  const openedAt = useRef(0);
   const show = () => {
     const r = btn.current?.getBoundingClientRect();
     if (!r) return;
+    if (!pos) openedAt.current = Date.now();
     const W = 280;
     const left = Math.max(8, Math.min(r.left - 8, window.innerWidth - W - 8));
     const above = r.bottom + 160 > window.innerHeight;
@@ -113,7 +116,8 @@ export function Info({ text, testid }: { text: ReactNode; testid?: string }) {
   };
   const hide = () => setPos(null);
   return (
-    <span className="info" onMouseEnter={show} onMouseLeave={hide}>
+    // passar o mouse abre e fecha; no toque, quem abre e fecha é o próprio toque (foco e clique)
+    <span className="info" onPointerEnter={(e) => e.pointerType === 'mouse' && show()} onPointerLeave={(e) => e.pointerType === 'mouse' && hide()}>
       <button
         ref={btn}
         type="button"
@@ -126,8 +130,8 @@ export function Info({ text, testid }: { text: ReactNode; testid?: string }) {
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (pos) hide();
-          else show();
+          if (!pos) show();
+          else if (Date.now() - openedAt.current > 400) hide();
         }}
       >
         i
