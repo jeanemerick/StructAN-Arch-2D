@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
+import { createPortal } from 'react-dom';
 import { parseNumber } from './format';
 
 /** Mostra um número sem ruído de ponto flutuante, com vírgula decimal. */
@@ -85,12 +86,74 @@ export function NumField({ value, onCommit, unit, factor = 1, valid, disabled, t
   );
 }
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * Explicação que abre numa janela suspensa: ao passar o mouse, ao receber o foco (teclado) ou ao
+ * tocar no ⓘ (celular). Mantém os painéis limpos, sem parágrafos de ajuda fixos.
+ */
+export function Info({ text, testid }: { text: ReactNode; testid?: string }) {
+  const [pos, setPos] = useState<{ left: number; top: number; above: boolean } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  const show = () => {
+    const r = btn.current?.getBoundingClientRect();
+    if (!r) return;
+    const W = 280;
+    const left = Math.max(8, Math.min(r.left - 8, window.innerWidth - W - 8));
+    const above = r.bottom + 160 > window.innerHeight;
+    setPos({ left, top: above ? r.top - 6 : r.bottom + 6, above });
+  };
+  const hide = () => setPos(null);
+  return (
+    <span className="info" onMouseEnter={show} onMouseLeave={hide}>
+      <button
+        ref={btn}
+        type="button"
+        className="info-btn"
+        aria-label="Explicação"
+        aria-describedby={pos ? id : undefined}
+        data-testid={testid}
+        onFocus={show}
+        onBlur={hide}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (pos) hide();
+          else show();
+        }}
+      >
+        i
+      </button>
+      {pos &&
+        createPortal(
+          <span role="tooltip" id={id} className={`info-pop${pos.above ? ' above' : ''}`} style={{ left: pos.left, top: pos.top }} data-testid="info-pop">
+            {text}
+          </span>,
+          document.body,
+        )}
+    </span>
+  );
+}
+
+export function Field({ label, children, info }: { label: string; children: ReactNode; info?: ReactNode }) {
   return (
     <div className="field">
-      <span>{label}</span>
+      <span>
+        {label}
+        {info && <Info text={info} />}
+      </span>
       {children}
     </div>
+  );
+}
+
+/** Título de grupo do painel, com explicação opcional em janela suspensa. */
+export function Heading({ children, info, level = 4 }: { children: ReactNode; info?: ReactNode; level?: 3 | 4 }) {
+  const H = level === 3 ? 'h3' : 'h4';
+  return (
+    <H className="with-info">
+      {children}
+      {info && <Info text={info} />}
+    </H>
   );
 }
 
@@ -101,6 +164,7 @@ export function Check({
   testid,
   disabled,
   title,
+  info,
 }: {
   checked: boolean;
   onChange(v: boolean): void;
@@ -108,13 +172,17 @@ export function Check({
   testid?: string;
   disabled?: boolean;
   title?: string;
+  info?: ReactNode;
 }) {
   const autoId = useId();
   return (
-    <label className="check" title={title}>
-      <input type="checkbox" id={testid ?? autoId} checked={checked} disabled={disabled} data-testid={testid} onChange={(e) => onChange(e.target.checked)} />
-      {children}
-    </label>
+    <span className="check-wrap">
+      <label className="check" title={title}>
+        <input type="checkbox" id={testid ?? autoId} checked={checked} disabled={disabled} data-testid={testid} onChange={(e) => onChange(e.target.checked)} />
+        {children}
+      </label>
+      {info && <Info text={info} />}
+    </span>
   );
 }
 

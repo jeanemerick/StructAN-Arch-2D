@@ -36,7 +36,7 @@ const SUPPORT_NAME = (n: Node): string => {
   return [...(parts.length ? [`restrito em ${parts.join(', ')}`] : []), ...springs].join(' · ') || 'livre';
 };
 
-const BEHAVIOR = { frame: 'pórtico', axial: 'esforço normal', bending: 'inextensível' } as const;
+const BEHAVIOR = { frame: 'pórtico', axial: 'treliça', bending: 'inextensível' } as const;
 
 function memberLabel(k: Member): string {
   if (k.kind === 'arc') {

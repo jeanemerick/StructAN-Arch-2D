@@ -203,6 +203,14 @@ await page.click('[data-testid=issues-toggle]');
 check((await count('[data-testid=issues-list] .issue')) >= 1, 'avisos listados a partir da barra de status');
 await page.keyboard.press('Escape');
 
+// explicações em janela suspensa: passar o mouse no ⓘ abre a explicação
+await openExample('viga-biapoiada');
+await page.click('[data-testid=tree-support-n1]');
+await page.hover('[data-testid=node-panel] .with-info .info-btn');
+check((await count('[data-testid=info-pop]')) === 1, 'explicação abre ao passar o mouse no ⓘ');
+await page.mouse.move(700, 400);
+check((await count('[data-testid=info-pop]')) === 0, 'explicação fecha ao sair');
+
 // árvore do modelo à esquerda: um clique seleciona e abre o editor; Seções abre as seções
 await openExample('portico-duas-aguas-tirantes');
 await page.click('[data-testid=tree-bar-m7]');

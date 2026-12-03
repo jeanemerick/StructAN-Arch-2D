@@ -2,7 +2,7 @@ import { useEffect, useState, type Dispatch } from 'react';
 import type { Model, Section, Shape } from '../../model/types';
 import { addSection, deleteSection, sectionArea, sectionProps, updateSection } from '../../model/ops';
 import type { Action } from '../state';
-import { Field, NumField } from '../widgets';
+import { Field, Heading, NumField } from '../widgets';
 import { formatValue, UNIT } from '../format';
 
 function NameInput({ id, value, onCommit }: { id: string; value: string; onCommit(v: string): void }) {
@@ -50,11 +50,9 @@ export function SectionsPanel({ model, dispatch, only }: { model: Model; dispatc
   const nonNeg = (v: number) => v >= 0;
   return (
     <div data-testid="sections-panel">
-      <h3>Seções</h3>
-      <p className="help">
-        E em GPa, dimensões em cm. Em <b>Rigidez direta</b>, EA e EI são digitados (a barra somente axial só precisa de EA; a somente flexão, só de EI). As barras recebem a seção no
-        painel de propriedades.
-      </p>
+      <Heading level={3} info="Módulo de elasticidade em GPa, dimensões em cm. Em Rigidez direta, EA e EI são digitados (a barra de treliça só precisa de EA; a inextensível, só de EI). A seção de cada barra é escolhida no editor da barra.">
+        Seções transversais
+      </Heading>
       {model.sections.filter((s) => !only || s.id === only).map((s) => {
         const geo = sectionArea(s);
         const { EA, EI } = sectionProps(s);
@@ -90,7 +88,7 @@ export function SectionsPanel({ model, dispatch, only }: { model: Model; dispatc
                 </select>
               </Field>
               {!direct && (
-                <Field label="E">
+                <Field label="Módulo de elasticidade E">
                   <NumField value={s.E} unit="GPa" factor={UNIT.GPa} valid={pos} testid={`section-E-${s.id}`} onCommit={(E) => apply((m) => updateSection(m, s.id, { E }))} />
                 </Field>
               )}
@@ -130,18 +128,17 @@ export function SectionsPanel({ model, dispatch, only }: { model: Model; dispatc
                 </>
               )}
               {(sh.kind === 'generic' || sh.kind === 'direct') && (
-                <Field label="Altura h (gradiente)">
+                <Field label="Altura h" info="Altura da seção, só para o gradiente de temperatura (0 = não informada).">
                   <NumField
                     value={sh.h ?? 0}
                     unit="cm"
                     factor={UNIT.cm}
                     valid={nonNeg}
-                    title="Altura da seção, só para o gradiente de temperatura (0 = não informada)"
                     onCommit={(h) => setShape(h > 0 ? { ...sh, h } : withoutH(sh))}
                   />
                 </Field>
               )}
-              <Field label="α (dilatação)">
+              <Field label="Coef. de dilatação α" info="Coeficiente de dilatação térmica linear. Concreto e aço: cerca de 1,0 a 1,2 ×10⁻⁵/°C.">
                 <NumField value={s.alpha} unit="×10⁻⁵/°C" factor={1e-5} valid={nonNeg} testid={`section-alpha-${s.id}`} onCommit={(alpha) => apply((m) => updateSection(m, s.id, { alpha }))} />
               </Field>
             </div>

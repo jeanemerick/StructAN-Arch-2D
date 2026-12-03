@@ -160,13 +160,13 @@ export function FigBarTypes() {
       <Label x={275} y={38} color="var(--muted)" size={11}>
         EA
       </Label>
-      <Label x={275} y={86}>Somente axial</Label>
+      <Label x={275} y={86}>Treliça (só EA)</Label>
       <line x1={390} y1={50} x2={520} y2={50} stroke="var(--member)" strokeWidth={4.6} />
       <line x1={390} y1={50} x2={520} y2={50} stroke="var(--canvas)" strokeWidth={1.6} />
       <Label x={455} y={38} color="var(--muted)" size={11}>
         EI
       </Label>
-      <Label x={455} y={86}>Somente flexão</Label>
+      <Label x={455} y={86}>Inextensível (só EI)</Label>
     </svg>
   );
 }

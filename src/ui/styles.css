@@ -846,6 +846,67 @@ table.res tr.clickable:hover {
   color: var(--warn);
 }
 
+/* ---------- explicações em janela suspensa ---------- */
+.info {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 5px;
+}
+.info-btn {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: var(--panel-2);
+  color: var(--muted);
+  font: italic 700 10.5px/1 Georgia, 'Times New Roman', serif;
+  padding: 0;
+  cursor: help;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.info-btn:hover,
+.info-btn:focus-visible {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.info-pop {
+  position: fixed;
+  z-index: 60;
+  width: 280px;
+  max-width: calc(100vw - 16px);
+  background: var(--tip-bg);
+  color: var(--tip-fg);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  font-style: normal;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+  box-shadow: 0 8px 24px var(--shadow);
+  pointer-events: none;
+}
+.info-pop.above {
+  transform: translateY(-100%);
+}
+.with-info {
+  display: flex;
+  align-items: center;
+}
+.check-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+.row-kind {
+  width: 58px;
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
 /* ---------- barreira de erro ---------- */
 .crash {
   max-width: 560px;
@@ -1009,6 +1070,9 @@ table.res tr.clickable:hover {
   }
   .tool {
     padding: 4px 6px;
+  }
+  .tool-label {
+    display: none;
   }
   .tools .num {
     width: 54px;

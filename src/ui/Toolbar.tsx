@@ -205,7 +205,7 @@ export function ToolPanel({
               }}
             >
               {ICONS[t]}
-              {LABEL[t]} ▾
+              <span className="tool-label">{LABEL[t]}</span> ▾
             </button>
             {nodeMenu && (
               <div className="menu-list tool-menu" role="menu" style={{ position: 'fixed', left: nodeMenu.left, top: nodeMenu.top }}>
@@ -229,7 +229,7 @@ export function ToolPanel({
         ) : (
           <button key={t} className={`tool${tool === t ? ' active' : ''}`} data-testid={`tool-${t}`} title={`${LABEL[t]} (${KEY[t]})`} onClick={() => setTool(t)}>
             {ICONS[t]}
-            {LABEL[t]}
+            <span className="tool-label">{LABEL[t]}</span>
           </button>
         ),
       )}
@@ -246,13 +246,13 @@ export function ToolPanel({
           <rect x="4" y="8" width="11" height="11" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.7" />
           <path d="M9 8V5.5A1.5 1.5 0 0 1 10.5 4H18.5A1.5 1.5 0 0 1 20 5.5V13.5A1.5 1.5 0 0 1 18.5 15H15" fill="none" stroke="currentColor" strokeWidth="1.7" />
         </svg>
-        Duplicar
+        <span className="tool-label">Duplicar</span>
       </button>
       <button className="tool" onClick={onFit} title="Enquadrar o modelo (F)" data-testid="fit">
         <svg viewBox="0 0 24 24">
           <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" strokeWidth="1.8" />
         </svg>
-        Enquadrar
+        <span className="tool-label">Enquadrar</span>
       </button>
     </nav>
   );

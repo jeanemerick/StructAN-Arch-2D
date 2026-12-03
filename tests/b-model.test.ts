@@ -101,7 +101,7 @@ describe('B1 — tipo de barra', () => {
     m = setSupport(setSupport(m, nodes[0], PIN), nodes[1], ROLLER);
     m = updateMember(m, bars[0], { behavior: 'axial' });
     const e = validateModel(m).filter((i) => i.severity === 'error');
-    expect(e.some((i) => /somente axial/.test(i.message) && /nós/.test(i.message) && /tipo/.test(i.message))).toBe(true);
+    expect(e.some((i) => /treliça/.test(i.message) && /nós/.test(i.message) && /comportamento/.test(i.message))).toBe(true);
   });
 
   it('carga axial distribuída em barra somente axial é aceita (N varia linearmente)', () => {

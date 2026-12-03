@@ -17,7 +17,7 @@ import { type Pt } from './geometry';
 import { pngBlob, stationsCsv } from './export';
 import { saveFile, warmUpSaver } from './saver';
 import { hotkeyTarget } from './hotkeys';
-import { Field, FormScope, NumField } from './widgets';
+import { Field, FormScope, Heading, NumField } from './widgets';
 import { HelpPanel } from './help/HelpPanel';
 
 const STORAGE_KEY = 'structan-arch-2d:modelo';
@@ -70,8 +70,9 @@ function NodeCoordsForm({ pt, setPt, onCreate, onCancel }: { pt: Pt; setPt(p: Pt
   };
   return (
     <FormScope onSubmit={create} onCancel={onCancel} testid="node-coords-form">
-      <h3>Nó por coordenadas</h3>
-      <p className="help">Digite X e Y e tecle Enter. Um clique no desenho também preenche os campos. Sobre uma barra ou arco, o nó já nasce ligado a ele; sobre um nó existente, ele é selecionado.</p>
+      <Heading level={3} info="Digite X e Y e tecle Enter (o cursor volta ao X para o próximo nó). Um clique no desenho também preenche os campos. Sobre uma barra ou arco, o nó já nasce ligado a ele; sobre um nó existente, ele é selecionado. Esc fecha.">
+        Nó por coordenadas
+      </Heading>
       <div className="grid2">
         <Field label="X">
           <NumField value={pt.x} unit="m" testid="coord-x" inputRef={xRef} onCommit={(x) => setPt({ ...pt, x })} />
@@ -100,9 +101,14 @@ function DuplicateForm({ offset, setOffset, count, onApply, onCancel }: { offset
   }, []);
   return (
     <FormScope onSubmit={onApply} onCancel={onCancel} testid="duplicate-form">
-      <h3>Duplicar seleção</h3>
+      <Heading
+        level={3}
+        info="O deslocamento sugerido deixa folga para os diagramas das duas estruturas não se sobreporem. Nós da cópia que caem sobre nós existentes se fundem com eles. Enter confirma; Esc cancela; Ctrl+Z desfaz a cópia inteira de uma vez."
+      >
+        Duplicar seleção
+      </Heading>
       <p className="help">
-        Copia {count} com apoios, cargas, rótulas, tipos, seções e temperatura. O deslocamento sugerido deixa folga para os diagramas das duas não se sobreporem.
+        Copia {count} com apoios, ações, rótulas, comportamento, seções e temperatura.
       </p>
       <div className="grid2">
         <Field label="Deslocamento ΔX">
@@ -120,7 +126,6 @@ function DuplicateForm({ offset, setOffset, count, onApply, onCancel }: { offset
           Cancelar
         </button>
       </div>
-      <p className="help">Enter confirma; Esc cancela. Ctrl+Z desfaz a cópia inteira de uma vez.</p>
     </FormScope>
   );
 }
@@ -335,8 +340,10 @@ export default function App() {
   } else if (nSel > 1) {
     props = (
       <div data-testid="multi-panel">
-        <h3>Seleção</h3>
-        <p className="help">{describeSelection(model, state.selection)} selecionados. Shift+clique soma ou retira itens; Esc limpa a seleção.</p>
+        <Heading level={3} info="Shift+clique soma ou retira itens; arrastar no desenho faz a janela de seleção; Ctrl+A seleciona tudo; Esc limpa a seleção.">
+          Seleção
+        </Heading>
+        <p className="help">{describeSelection(model, state.selection)} selecionados.</p>
         {state.selection.nodes.length > 0 && (
           <div className="row">
             <button

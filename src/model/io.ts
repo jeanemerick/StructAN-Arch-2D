@@ -38,7 +38,7 @@ function parseSupport(v: unknown, where: string): Support | undefined {
 
 function parseLoad(v: unknown, where: string): NodalLoad | undefined {
   if (v === undefined) return undefined;
-  if (!isObj(v)) throw new FormatError(`Carga inválida em ${where}`);
+  if (!isObj(v)) throw new FormatError(`Ação nodal inválida em ${where}`);
   return { fx: num(v.fx, `${where}.fx`), fy: num(v.fy, `${where}.fy`), mz: num(v.mz, `${where}.mz`) };
 }
 

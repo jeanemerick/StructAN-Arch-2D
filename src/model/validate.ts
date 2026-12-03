@@ -17,7 +17,7 @@ function sectionProblem(sec: Section, behavior: Behavior, memberId: string): str
   const needEI = behavior !== 'axial';
   const okEA = !needEA || EA > 0;
   const okEI = !needEI || EI > 0;
-  const forWhat = behavior === 'axial' ? ` (a barra ${memberId} é somente axial)` : behavior === 'bending' ? ` (a barra ${memberId} é somente flexão)` : '';
+  const forWhat = behavior === 'axial' ? ` (a barra ${memberId} é de treliça)` : behavior === 'bending' ? ` (a barra ${memberId} é inextensívellexão)` : '';
   if (sec.shape.kind === 'direct') {
     if (okEA && okEI) return null;
     const what = needEA && needEI ? 'EA e EI positivos' : needEA ? 'EA positivo' : 'EI positivo';
@@ -82,7 +82,7 @@ export function validateModel(m: Model): Issue[] {
         if (k.behavior === 'axial') {
           issues.push({
             severity: 'warning',
-            message: `Na barra somente axial ${k.id} só a parte uniforme da temperatura é considerada (o gradiente não tem efeito)`,
+            message: `Na barra de treliça ${k.id} só a parte uniforme da variação de temperatura é considerada (o gradiente não tem efeito)`,
             target,
           });
         } else {
@@ -104,7 +104,7 @@ export function validateModel(m: Model): Issue[] {
     if (k.kind === 'arc' && k.behavior === 'axial') {
       issues.push({
         severity: 'error',
-        message: `O arco ${k.id} não pode ser somente axial: escolha Pórtico ou Somente flexão`,
+        message: `O arco ${k.id} não pode ser de treliça: escolha Pórtico ou Inextensível`,
         target,
       });
     }
@@ -121,7 +121,7 @@ export function validateModel(m: Model): Issue[] {
       if (transverse) {
         issues.push({
           severity: 'error',
-          message: `A barra ${k.id} é somente axial e não aceita carga transversal distribuída: aplique a carga nos nós ou mude o tipo da barra.`,
+          message: `A barra ${k.id} é de treliça e não aceita carga distribuída transversal: aplique a carga nos nós ou mude o comportamento da barra.`,
           target,
         });
       }
@@ -198,7 +198,7 @@ export function validateModel(m: Model): Issue[] {
     const loaded = !!n.load && (n.load.fx !== 0 || n.load.fy !== 0 || n.load.mz !== 0);
     const supported = !!n.support && (n.support.rx || n.support.ry || n.support.rz || !!n.support.kx || !!n.support.ky || !!n.support.kz);
     const target = { kind: 'node' as const, id: n.id };
-    const what = loaded && supported ? 'carga e apoio' : loaded ? 'carga' : 'apoio';
+    const what = loaded && supported ? 'ação aplicada e apoio' : loaded ? 'ação aplicada' : 'apoio';
     const hits = membersThrough(m, n.x, n.y, (k) => k.ni === n.id || k.nj === n.id);
     if (hits.length > 0) {
       const k = m.members.find((q) => q.id === hits[0].id)!;
@@ -216,7 +216,7 @@ export function validateModel(m: Model): Issue[] {
     if (loaded || supported) {
       issues.push({
         severity: 'error',
-        message: `O nó ${n.id} tem ${what} mas não está ligado a nenhuma barra. Leve-o para uma barra ou arco, ou remova ${loaded && supported ? 'a carga e o apoio' : loaded ? 'a carga' : 'o apoio'}.`,
+        message: `O nó ${n.id} tem ${what} mas não está ligado a nenhuma barra. Leve-o para uma barra ou arco, ou remova ${loaded && supported ? 'a ação e o apoio' : loaded ? 'a ação' : 'o apoio'}.`,
         target,
       });
     } else {

@@ -31,10 +31,10 @@ try {
       modulePreload: false,
       rollupOptions: {
         input: join(root, 'app.html'),
-        external: ['react', 'react-dom/client'],
+        external: ['react', 'react-dom', 'react-dom/client'],
         output: {
           format: 'iife',
-          globals: { react: 'React', 'react-dom/client': 'ReactDOM' },
+          globals: { react: 'React', 'react-dom': 'ReactDOM', 'react-dom/client': 'ReactDOM' },
           entryFileNames: 'app.js',
           assetFileNames: 'app.[ext]',
         },

@@ -205,7 +205,7 @@ export function analyze(model: Model): Analysis {
       warnedInext.add(e.memberId);
       warnings.push({
         severity: 'warning',
-        message: `A barra somente flexão ${e.memberId} está impedida de se alongar com a temperatura: como ela é inextensível, o esforço normal não tem sentido físico. Mude o tipo para Pórtico.`,
+        message: `A barra inextensível ${e.memberId} está impedida de se alongar com a temperatura: como ela é inextensível, o esforço normal não tem sentido físico. Mude o tipo para Pórtico.`,
         target: { kind: 'member', id: e.memberId },
       });
     }

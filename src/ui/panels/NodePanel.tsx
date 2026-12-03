@@ -2,7 +2,7 @@ import { useState, type Dispatch } from 'react';
 import type { Model, Node, Support } from '../../model/types';
 import { connectNode, deleteNode, membersThrough, moveNode, nodeNear, setNodalLoad, setNodeHinge, setSupport } from '../../model/ops';
 import type { Action } from '../state';
-import { Check, Field, NumField } from '../widgets';
+import { Check, Field, Heading, NumField } from '../widgets';
 import { UNIT } from '../format';
 
 const PRESETS: { key: string; label: string; s: Support | undefined }[] = [
@@ -17,6 +17,12 @@ function presetOf(s: Support | undefined): string {
   if (!s || (!s.rx && !s.ry && !s.rz && !s.kx && !s.ky && !s.kz)) return 'free';
   const hit = PRESETS.find((p) => p.s && p.s.rx === s.rx && p.s.ry === s.ry && p.s.rz === s.rz);
   return hit ? hit.key : 'custom';
+}
+
+function COORD_INFO(arcEnd: boolean, springing: boolean): string {
+  if (arcEnd) return 'Extremidade de arco por equação livre, ou nó que divide um arco: a posição segue a curva e não pode ser digitada.';
+  if (springing) return 'Nascença de arco: ao mudar a posição, o arco é refeito com a mesma forma e altura.';
+  return 'Coordenadas em metros. Um nó levado para cima de uma barra, de um arco ou de outro nó passa a ficar ligado a ele.';
 }
 
 export function NodePanel({ node, model, dispatch }: { node: Node; model: Model; dispatch: Dispatch<Action> }) {
@@ -55,14 +61,16 @@ export function NodePanel({ node, model, dispatch }: { node: Node; model: Model;
   };
 
   const dirs = [
-    { r: 'rx', k: 'kx', d: 'dx', name: 'X', kUnit: 'kN/m', dUnit: 'mm', dFactor: UNIT.mm },
-    { r: 'ry', k: 'ky', d: 'dy', name: 'Y', kUnit: 'kN/m', dUnit: 'mm', dFactor: UNIT.mm },
+    { r: 'rx', k: 'kx', d: 'dx', name: 'Translação X', kUnit: 'kN/m', dUnit: 'mm', dFactor: UNIT.mm },
+    { r: 'ry', k: 'ky', d: 'dy', name: 'Translação Y', kUnit: 'kN/m', dUnit: 'mm', dFactor: UNIT.mm },
     { r: 'rz', k: 'kz', d: 'dz', name: 'Rotação', kUnit: 'kN·m/rad', dUnit: 'rad', dFactor: UNIT.rad },
   ] as const;
 
   return (
     <div data-testid="node-panel">
-      <h3>Nó {node.id}</h3>
+      <Heading level={3} info={COORD_INFO(arcEnd, springing)}>
+        Nó {node.id}
+      </Heading>
       <div className="grid2">
         <Field label="X">
           <NumField value={node.x} unit="m" disabled={arcEnd} testid="node-x" onCommit={(x) => move({ x })} />
@@ -71,9 +79,6 @@ export function NodePanel({ node, model, dispatch }: { node: Node; model: Model;
           <NumField value={node.y} unit="m" disabled={arcEnd} testid="node-y" onCommit={(y) => move({ y })} />
         </Field>
       </div>
-      {arcEnd && <p className="help">Extremidade de arco por equação livre ou nó que divide um arco: a posição segue a curva.</p>}
-      {springing && <p className="help">Nascença de arco: ao mudar a posição, o arco é refeito com a mesma forma e altura.</p>}
-      {!arcEnd && <p className="help">Um nó levado para cima de uma barra, de um arco ou de outro nó passa a ficar ligado a ele.</p>}
       {moveError && <div className="err">{moveError}</div>}
       {(loose.length > 0 || twin) && (
         <div className="notice" data-testid="loose-node">
@@ -96,15 +101,18 @@ export function NodePanel({ node, model, dispatch }: { node: Node; model: Model;
       )}
 
       <h4>Rótula</h4>
-      <Check checked={!!node.hinge} testid="node-hinge" onChange={(on) => apply((m) => setNodeHinge(m, node.id, on))}>
+      <Check
+        checked={!!node.hinge}
+        testid="node-hinge"
+        onChange={(on) => apply((m) => setNodeHinge(m, node.id, on))}
+        info="Todas as barras e arcos que chegam ao nó ficam rotulados nele (desenho: uma bolinha vazia única). Para rotular só uma barra, marque a rótula na extremidade dela, no editor da barra."
+      >
         Rótula no nó
       </Check>
-      <p className="help">
-        Todas as barras e arcos que chegam ao nó ficam rotulados nele; o desenho é uma bolinha vazia única. Para rotular só uma barra, marque a rótula na extremidade dela, no painel
-        da barra.
-      </p>
 
-      <h4>Apoio</h4>
+      <Heading info="Direção marcada: restringida; o campo é o recalque (deslocamento imposto). Direção desmarcada: livre ou com mola; o campo é a rigidez da mola (0 = livre).">
+        Apoio
+      </Heading>
       <div className="chips">
         {PRESETS.map((p) => (
           <button key={p.key} className={`chip${preset === p.key ? ' active' : ''}`} data-testid={`support-${p.key}`} onClick={() => setSup(p.s && { ...p.s })}>
@@ -118,15 +126,17 @@ export function NodePanel({ node, model, dispatch }: { node: Node; model: Model;
           return (
             <div key={d.r} className="row">
               <Check checked={restrained} onChange={(on) => patchSup({ [d.r]: on, [d.k]: undefined, [d.d]: undefined })}>
-                <span style={{ width: 58, display: 'inline-block' }}>{d.name}</span>
+                <span style={{ width: 92, display: 'inline-block' }}>{d.name}</span>
               </Check>
+              <span className="row-kind">{restrained ? 'recalque' : 'mola'}</span>
               {restrained ? (
-                <NumField value={sup?.[d.d] ?? 0} unit={d.dUnit} factor={d.dFactor} title="Recalque imposto" onCommit={(v) => patchSup({ [d.d]: v === 0 ? undefined : v })} />
+                <NumField value={sup?.[d.d] ?? 0} unit={d.dUnit} factor={d.dFactor} testid={`settle-${d.d}`} title="Recalque (deslocamento imposto)" onCommit={(v) => patchSup({ [d.d]: v === 0 ? undefined : v })} />
               ) : (
                 <NumField
                   value={sup?.[d.k] ?? 0}
                   unit={d.kUnit}
-                  title="Rigidez de mola (0 = livre)"
+                  testid={`spring-${d.k}`}
+                  title="Rigidez da mola (0 = livre)"
                   valid={(v) => v >= 0}
                   onCommit={(v) => patchSup({ [d.k]: v === 0 ? undefined : v })}
                 />
@@ -134,10 +144,9 @@ export function NodePanel({ node, model, dispatch }: { node: Node; model: Model;
             </div>
           );
         })}
-        <p className="help">Direção marcada: restringida (campo = recalque). Desmarcada: livre ou mola (campo = rigidez).</p>
       </div>
 
-      <h4>Carga no nó</h4>
+      <Heading info="Forças Fx e Fy (kN) e momento Mz (kN·m) aplicados no nó. Fy negativo segue a gravidade (sentido −Y); Mz positivo é anti-horário.">Ações no nó</Heading>
       <div className="grid3">
         <Field label="Fx">
           <NumField value={load.fx} unit="kN" testid="load-fx" onCommit={(fx) => setLoad({ fx })} />
@@ -149,7 +158,6 @@ export function NodePanel({ node, model, dispatch }: { node: Node; model: Model;
           <NumField value={load.mz} unit="kN·m" testid="load-mz" onCommit={(mz) => setLoad({ mz })} />
         </Field>
       </div>
-      <p className="help">Fy negativo segue a gravidade (sentido −Y); Mz positivo é anti-horário.</p>
 
       <div className="row" style={{ marginTop: 16 }}>
         <button className="btn outline danger" onClick={() => apply((m) => deleteNode(m, node.id))}>

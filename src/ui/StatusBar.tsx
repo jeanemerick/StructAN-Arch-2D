@@ -7,10 +7,10 @@ import { formatNumber } from './format';
 
 const VIEWS: { v: View; label: string }[] = [
   { v: 'model', label: 'Modelo' },
-  { v: 'reactions', label: 'Reações' },
-  { v: 'N', label: 'Normal N' },
-  { v: 'Q', label: 'Cortante Q' },
-  { v: 'M', label: 'Momento M' },
+  { v: 'reactions', label: 'Reações de apoio' },
+  { v: 'N', label: 'Esforço normal' },
+  { v: 'Q', label: 'Esforço cortante' },
+  { v: 'M', label: 'Momento fletor' },
   { v: 'deformed', label: 'Deformada' },
 ];
 

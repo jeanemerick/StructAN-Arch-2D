@@ -37,10 +37,10 @@ export const MANUAL: HelpSection[] = [
             vista.
           </li>
           <li>
-            <b>Painel lateral</b>: abas Propriedades (o item selecionado ou o formulário da ferramenta) e Seções.
+            <b>Coluna esquerda</b>: a árvore do modelo (nós, barras, arcos, seções, apoios, rótulas, ações, resultados e análises) e, a seguir, o editor do item escolhido ou o formulário da ferramenta. As explicações de cada campo abrem ao passar o mouse sobre o ⓘ (ou tocando nele).
           </li>
           <li>
-            <b>Barra de vistas</b>: Modelo, Reações, Normal N, Cortante Q, Momento M e Deformada, com as opções de escala, valores e reações.
+            <b>Barra de vistas</b>: Modelo, Reações de apoio, Esforço normal, Esforço cortante, Momento fletor e Deformada, com as opções de escala, valores e reações.
           </li>
           <li>
             <b>Barra de status</b>: posição do cursor (milímetro), situação da análise e a lista de avisos e erros (clique num item para selecionar o elemento).
@@ -70,7 +70,7 @@ export const MANUAL: HelpSection[] = [
             Clique na barra e, em Cargas distribuídas, clique em <b>+ Adicionar carga distribuída</b>. O valor padrão é −10 kN/m (vertical, para −Y).
           </li>
           <li>
-            Clique em <b>Momento M</b>: o diagrama mostra M máx = qL²/8 = 45 kN·m no meio do vão, com o marcador "máx".
+            Clique em <b>Momento fletor</b>: o diagrama mostra M máx = qL²/8 = 45 kN·m no meio do vão, com o marcador "máx".
           </li>
         </ol>
         <h4>Pórtico plano</h4>
@@ -79,7 +79,7 @@ export const MANUAL: HelpSection[] = [
             Com a ferramenta Barra, clique em (0; 0), (0; 4), (6; 4) e (6; 0): cada clique continua a barra a partir do último nó.
           </li>
           <li>Engaste os dois nós da base (apoio Engaste).</li>
-          <li>Selecione o nó (0; 4) e informe Fx = 10 kN em Carga no nó.</li>
+          <li>Selecione o nó (0; 4) e informe Fx = 10 kN em Ações no nó.</li>
           <li>Veja M e a Deformada. Nos cantos, o mesmo valor de M dos dois lados aparece num rótulo só.</li>
         </ol>
         <h4>Arco parabólico triarticulado</h4>
@@ -196,7 +196,7 @@ export const MANUAL: HelpSection[] = [
   },
   {
     id: 'apoios-barras',
-    title: '4. Apoios, molas, recalques, rótulas e tipos de barra',
+    title: '4. Apoios, molas, recalques, rótulas e comportamento das barras',
     body: (
       <>
         <FigSupports />
@@ -231,23 +231,23 @@ export const MANUAL: HelpSection[] = [
           próprio apoio (como A e B de um arco triarticulado), e não muda o cálculo. Numa barra que chega a um nó rotulado, a rótula da extremidade aparece marcada "(do nó)" e não se repete no desenho.
           Quando todas as barras chegam rotuladas a um nó, o programa trava a rotação desse nó (que não teria rigidez nenhuma) e avisa se houver momento aplicado ali.
         </p>
-        <h4>Tipos de barra</h4>
+        <h4>Comportamento das barras</h4>
         <FigBarTypes />
         <ul>
           <li>
             <b>Pórtico</b> (padrão): resiste a esforço normal e a flexão (EA e EI).
           </li>
           <li>
-            <b>Somente axial</b> (tirante ou escora): só EA. É sempre birrotulada e não transmite momento às demais barras; Q e M são nulos nela. Carga distribuída transversal não é
+            <b>Treliça</b> (só esforço normal; tirante ou escora): só EA. É sempre birrotulada e não transmite momento às demais barras; Q e M são nulos nela. Carga distribuída transversal não é
             aceita: aplique a carga nos nós ou mude o tipo. É equivalente a uma barra de pórtico com as duas rótulas.
           </li>
           <li>
-            <b>Somente flexão</b> (inextensível): só EI; a deformação axial é desprezada. O programa adota uma rigidez axial de penalidade que deixa a flexibilidade axial da barra
+            <b>Inextensível</b> (só flexão): só EI; a deformação axial é desprezada. O programa adota uma rigidez axial de penalidade que deixa a flexibilidade axial da barra
             (ou do arco inteiro) 10⁶ vezes menor que a de flexão: a variação de comprimento fica desprezível e o esforço normal sai do equilíbrio. Se a barra for impedida de se
             alongar com a temperatura, o programa avisa, pois nesse caso o esforço normal de uma barra inextensível não tem sentido físico.
           </li>
         </ul>
-        <p>Arcos aceitam Pórtico e Somente flexão. A deformação por cortante é desprezada em todos os tipos (teoria de Euler–Bernoulli).</p>
+        <p>Arcos aceitam Pórtico e Inextensível. A deformação por cortante é desprezada em todos os tipos (teoria de Euler–Bernoulli).</p>
       </>
     ),
   },
@@ -256,7 +256,7 @@ export const MANUAL: HelpSection[] = [
     title: '5. Cargas: tipos, sinais, comprimento e projeção, temperatura',
     body: (
       <>
-        <h4>Carga nodal</h4>
+        <h4>Ações no nó</h4>
         <p>Fx e Fy em kN, Mz em kN·m. Sinais pelos eixos globais: Fy negativo segue a gravidade; Mz positivo é anti-horário.</p>
         <h4>Carga distribuída</h4>
         <p>No painel da barra ou do arco, cada carga tem direção, valor no início e no fim (variação linear; nos arcos, linear em x) e, nas direções globais, a referência:</p>
@@ -300,7 +300,7 @@ export const MANUAL: HelpSection[] = [
     title: '6. Seções e materiais',
     body: (
       <>
-        <p>Na aba Seções, cada seção tem nome, tipo, módulo de elasticidade E (GPa), coeficiente de dilatação α e as dimensões:</p>
+        <p>Em Seções (na árvore), cada seção transversal tem nome, tipo, módulo de elasticidade E (GPa), coeficiente de dilatação α e as dimensões:</p>
         <ul>
           <li>
             <b>Retangular</b>: base b e altura h (cm).
@@ -312,7 +312,7 @@ export const MANUAL: HelpSection[] = [
             <b>Genérica</b>: área A (cm²) e inércia I (cm⁴); altura h opcional, para o gradiente de temperatura.
           </li>
           <li>
-            <b>Rigidez direta</b>: EA (kN) e EI (kN·m²) digitados; o E não entra no cálculo. A barra somente axial só precisa de EA e a somente flexão só de EI (a outra pode ficar
+            <b>Rigidez direta</b>: EA (kN) e EI (kN·m²) digitados; o E não entra no cálculo. A barra de treliça só precisa de EA e a inextensível só de EI (a outra pode ficar
             zero).
           </li>
         </ul>
@@ -400,7 +400,7 @@ export const MANUAL: HelpSection[] = [
         </ul>
         <h4>Onde pôr rótulas</h4>
         <ul>
-          <li>Treliça: prefira o tipo Somente axial; as barras já ficam birrotuladas.</li>
+          <li>Treliça: escolha o comportamento Treliça; as barras já ficam birrotuladas.</li>
           <li>Arco triarticulado: insira o nó do fecho e marque Rótula no nó.</li>
           <li>Viga Gerber: Rótula no nó da articulação (com só duas barras, a rótula na ponta de uma delas dá o mesmo resultado).</li>
           <li>Barra presa a uma peça que continua inteira (tirante num pilar, escora numa viga): rótula na extremidade da barra, não no nó.</li>
@@ -461,15 +461,15 @@ export const MANUAL: HelpSection[] = [
             </tr>
             <tr>
               <td>A seção … precisa de E, área e inércia positivos (ou EA, EI)</td>
-              <td>Confira a seção; o tipo de barra diz quais rigidezes são exigidas.</td>
+              <td>Confira a seção; o comportamento da barra diz quais rigidezes são exigidas.</td>
             </tr>
             <tr>
-              <td>A barra … é somente axial e não aceita carga transversal distribuída</td>
+              <td>A barra … é de treliça e não aceita carga distribuída transversal</td>
               <td>Aplique a carga nos nós ou mude o tipo da barra para Pórtico.</td>
             </tr>
             <tr>
               <td>A barra … tem gradiente de temperatura: informe a altura h da seção</td>
-              <td>Na aba Seções, preencha "Altura h (gradiente)".</td>
+              <td>Em Seções, preencha "Altura h".</td>
             </tr>
             <tr>
               <td>Equação inválida / A equação não é definida em x = …</td>
@@ -589,7 +589,7 @@ export const MANUAL: HelpSection[] = [
         <p>H = qL²/(8f) = 30 kN; R_A = R_B = 30 kN; M ≈ 0 em todo o arco; N = −30 kN no fecho e −42,43 kN nas nascenças.</p>
         <h4>Pórtico de duas águas com tirantes (exemplo pronto)</h4>
         <p>
-          Três pilares engastados de 4 m, pilares e águas somente flexão (EI), dois tirantes somente axiais (EA), 10 kN/m na água esquerda (por projeção), 5 kN/m no pilar direito e recalque de 1 cm no
+          Três pilares engastados de 4 m, pilares e águas inextensíveis (EI), dois tirantes de treliça (EA), 10 kN/m na água esquerda (por projeção), 5 kN/m no pilar direito e recalque de 1 cm no
           apoio esquerdo. Na vista Reações, a soma das reações verticais dá 40 kN (10 × 4) e a das horizontais, 20 kN (5 × 4): o recalque só acrescenta reações
           autoequilibradas.
         </p>

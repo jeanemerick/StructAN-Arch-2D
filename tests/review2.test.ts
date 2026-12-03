@@ -76,7 +76,7 @@ describe('revisão — barra somente flexão em arco muito dividido', () => {
     let m = setSupport(setSupport(m0, nodes[0], FIX), nodes[1], FIX);
     m = updateMember(m, bars[0], { behavior: 'bending', thermal: { tExt: 30, tInt: 30 } });
     const r = ok(analyze(m));
-    expect(r.warnings.some((w) => /somente flexão/.test(w.message) && /alongar/.test(w.message))).toBe(true);
+    expect(r.warnings.some((w) => /inextensível/.test(w.message) && /alongar/.test(w.message))).toBe(true);
     // arco biarticulado inextensível aquecido: restrição só pela flexão, sem aviso
     const c = bendingArc(40, [3]);
     let a = setSupport(setSupport(c.m, c.a, PIN), c.b, PIN);

@@ -331,7 +331,7 @@ export function Canvas({ state, dispatch, analysis, fitKey, draftArc, svgRef, on
   const hint =
     hintText ??
     (tool === 'select'
-      ? 'Clique seleciona (Shift soma) · arrastar faz a janela de seleção · botão do meio, direito ou Espaço movem a vista · roda: zoom'
+      ? null
       : tool === 'node'
         ? 'Clique para criar um nó · sobre uma barra ou arco, o nó entra nele'
         : tool === 'bar'
@@ -362,7 +362,7 @@ export function Canvas({ state, dispatch, analysis, fitKey, draftArc, svgRef, on
         <rect x={0} y={0} width={size.w} height={size.h} fill="var(--canvas)" />
         {content}
       </svg>
-      <div className="hint">{hint}</div>
+      {hint && <div className="hint">{hint}</div>}
       {hover && (
         <div className="tooltip" style={{ left: Math.min(hover.px + 14, size.w - 190), top: Math.max(hover.py - 90, 4) }}>
           <div>
